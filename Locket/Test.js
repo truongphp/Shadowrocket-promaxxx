@@ -1,3 +1,4 @@
+// ============================================================
 var LOCKET_WIDGET_FRAME_URL = "https://i.ibb.co/JFwCy0Lq/Shin-chan-1.png";
 var LOCKET_WIDGET_FRAME_UID = "custom_7e9a3c12f8b40d51";
 // ============================================================
@@ -31,12 +32,48 @@ if (!ua || ua.includes("Locket")) {
 
     // ============================================================
     // 1. CẤU HÌNH GOLD, FEATURE GATES & PAYWALL
+    //    (Mỗi cờ chỉ khai báo MỘT lần — không bật rồi tắt ở phần sau)
     // ============================================================
     Object.assign(obj.entries, {
         feature_gates: JSON.stringify({
             app_icon_picker: "enabled",
+            app_icons: "enabled",
             camera_roll: "enabled",
             camera_theme: "enabled",
+            camera_themes: "enabled",
+            camera_themes_config: "enabled",
+            camera_theme_sheet: "enabled",
+            camera_themes_sheet: "enabled",
+            camera_theme_picker: "enabled",
+            camera_color: "enabled",
+            camera_colors: "enabled",
+            camera_timer: "enabled",
+            photo_timer: "enabled",
+            camera_countdown: "enabled",
+            camera_timer_button: "enabled",
+            camera_zoom_button: "enabled",
+            ultra_wide_camera: "enabled",
+            camera_ultra_wide: "enabled",
+            camera_filter_sheet: "enabled",
+            camera_filters_sheet: "enabled",
+            camera_filter_picker: "enabled",
+            ai_moments: "enabled",
+            ai_moment: "enabled",
+            ai_generation: "enabled",
+            ai_styles: "enabled",
+            locket_ai: "enabled",
+            locket_ai_generation: "enabled",
+            unblur_moments: "enabled",
+            unblur_photos: "enabled",
+            view_gold_photos: "enabled",
+            view_ai_photos: "enabled",
+            gold_moments_viewing: "enabled",
+            gold_moments: "enabled",
+            exclusive_moments: "enabled",
+            custom_widget_frames: "enabled",
+            widget_frames: "enabled",
+            widget_frame: "enabled",
+            frames: "enabled",
             locket_views: "enabled",
             long_captions: "enabled",
             longer_video: "enabled",
@@ -45,18 +82,17 @@ if (!ua || ua.includes("Locket")) {
             profile_badge: "enabled",
             remove_ads: "enabled",
             video: "enabled",
-            custom_widget_frames: "enabled",
-            camera_filter_sheet: "disabled",
+            video_length: "enabled",
             streak_recovery: "enabled",
             streak_reminders: "enabled",
-            camera_filters: "disabled",
-            camera_filter: "disabled",
-            filter: "disabled",
-            filters: "disabled",
-            holiday_effects: "disabled",
-            holiday_filters: "disabled",
-            holiday_filter: "disabled",
-            photo_filters: "disabled",
+            camera_filters: "enabled",
+            camera_filter: "enabled",
+            filter: "enabled",
+            filters: "enabled",
+            holiday_effects: "enabled",
+            holiday_filters: "enabled",
+            holiday_filter: "enabled",
+            photo_filters: "enabled",
             profile_cover: "enabled",
             profile_cover_photo: "enabled",
             profile_customization: "enabled",
@@ -65,11 +101,15 @@ if (!ua || ua.includes("Locket")) {
         }),
         upsell_features: JSON.stringify({
             app_icon_picker: false,
+            app_icons: false,
             camera_roll: false,
             camera_theme: false,
+            camera_themes: false,
+            camera_color: false,
             locket_views: false,
             remove_ads: false,
             custom_widget_frames: false,
+            widget_frames: false,
             filter: false,
             filters: false,
             camera_filter: false,
@@ -161,29 +201,60 @@ if (!ua || ua.includes("Locket")) {
     });
 
     // ============================================================
-    // 3. CAMERA, VIDEO & UPLOAD QUALITY (BỎ PHOTOBOOTH & AI CHO NHẸ)
+    // 3. CAMERA, VIDEO & UPLOAD — MỘT NGUỒN DUY NHẤT, KHÔNG GHI ĐÈ CHÉO
+    //    Giữ 45s / 0.8 Mbps / 100MB của Văn Trường
+    //    Hẹn giờ + zoom + góc siêu rộng: BẬT ĐỒNG BỘ (nút cũng hiện)
     // ============================================================
     var MY_VIDEO_DURATION = 45.0;
-    var MAX_DURATION = MY_VIDEO_DURATION;
     var QUALITY_MBPS = 0.8;
-    var durationStr = MY_VIDEO_DURATION.toString();
     var MAX_SIZE_BYTES = 104857600; // 100MB
+    var durationStr = MY_VIDEO_DURATION.toString();
 
     var cameraConfig = {
         gold_max_duration: MY_VIDEO_DURATION,
         goldMaxDuration: MY_VIDEO_DURATION,
         max_duration: MY_VIDEO_DURATION,
         maxDuration: MY_VIDEO_DURATION,
+        quality_mbps: QUALITY_MBPS,
+        qualityMbps: QUALITY_MBPS,
+        timer_enabled: true,
+        camera_timer_enabled: true,
+        photo_timer_enabled: true,
+        capture_timer_enabled: true,
+        countdown_enabled: true,
+        timer_button: true,
+        timerButton: true,
+        show_timer_button: true,
+        showTimerButton: true,
+        camera_timer_button_enabled: true,
+        cameraTimerButtonEnabled: true,
+        timer_options: [3, 5, 10],
+        timerOptions: [3, 5, 10],
+        countdown_options: [3, 5, 10],
+        countdownOptions: [3, 5, 10],
+        zoom_enabled: true,
+        zoom_levels: [0.5, 1],
+        zoomLevels: [0.5, 1],
+        zoom_options: [0.5, 1],
+        zoomOptions: [0.5, 1],
+        zoom_button: true,
+        zoomButton: true,
+        show_zoom_button: true,
+        showZoomButton: true,
+        zoom_selector_enabled: true,
+        zoomSelectorEnabled: true,
         ultra_wide: true,
         ultraWide: true,
+        ultra_wide_enabled: true,
+        ultraWideEnabled: true,
+        wide_camera_enabled: true,
+        wideCameraEnabled: true,
         volume_button: true,
         volumeButton: true,
         flash_button: true,
         telephoto: true,
         srgb: true,
-        lanczos: true,
-        quality_mbps: QUALITY_MBPS,
-        qualityMbps: QUALITY_MBPS
+        lanczos: true
     };
 
     var cameraRollConfig = {
@@ -202,6 +273,8 @@ if (!ua || ua.includes("Locket")) {
         max_size_bytes: MAX_SIZE_BYTES,
         quality_mbps: QUALITY_MBPS,
         qualityMbps: QUALITY_MBPS,
+        trimming_enabled: true,
+        trim_enabled: true,
         flash_button: true
     };
 
@@ -228,6 +301,8 @@ if (!ua || ua.includes("Locket")) {
         camera_roll_video_upload_enabled: "true",
         internal_camera_roll_video_upload_enabled: "true",
         longer_camera_roll_videos_enabled: "true",
+        longer_videos: "true",
+        camera_roll_video_trimming_enabled: "true",
         camera_roll_video_max_duration: durationStr,
         camera_roll_max_duration: durationStr,
         camera_roll_duration: durationStr,
@@ -239,17 +314,50 @@ if (!ua || ua.includes("Locket")) {
         goldMaxDuration: durationStr,
         max_file_size: MAX_SIZE_BYTES.toString(),
         max_upload_bytes: MAX_SIZE_BYTES.toString(),
-        video_quality_mbps: "0.8",
+        max_size_bytes: MAX_SIZE_BYTES.toString(),
+        max_video_file_size: MAX_SIZE_BYTES.toString(),
+        video_quality_mbps: QUALITY_MBPS.toString(),
         video_sound_enabled: "true",
         microphone_enabled: "true",
         camera_microphone_enabled: "true",
         audio_session_deactivation_enabled: "true",
         zoom_enabled: "true",
+        camera_zoom_levels: "[0.5,1]",
+        camera_zoom_options: "[0.5,1]",
+        camera_zoom_button_enabled: "true",
+        zoom_button_enabled: "true",
+        show_zoom_button: "true",
+        zoom_selector_enabled: "true",
+        camera_timer_enabled: "true",
+        camera_timer_button_enabled: "true",
+        timer_button_enabled: "true",
+        show_timer_button: "true",
+        photo_timer_enabled: "true",
+        photo_timer_button_enabled: "true",
+        capture_timer_enabled: "true",
+        countdown_enabled: "true",
+        camera_timer_options: "[3,5,10]",
+        photo_timer_options: "[3,5,10]",
+        ultra_wide_enabled: "true",
+        ultraWideEnabled: "true",
+        camera_ultra_wide_enabled: "true",
         upload_main: "false",
         upload_main_image_quality: "1.0",
         upload_main_image_size: "1440",
         upload_thumbnail_image_quality: "1.0",
-        upload_thumbnail_image_size: "1020"
+        upload_thumbnail_image_size: "1020",
+        photo_quality_balance: "quality",
+        android_photo_quality_balance: "quality",
+        upload_use_webp_thumbnail: "true",
+        android_upload_use_webp_thumbnail: "true",
+        camera_video_recording: JSON.stringify({
+            default: { maximum_duration: 45000, size: 1080, file_type: "mp4", video_codec: "h265" },
+            gold: { maximum_duration: 45000, size: 1080, file_type: "mp4", video_codec: "h265" }
+        }),
+        android_camera_video_recording: JSON.stringify({
+            default: { maximum_duration: 45000, size: 1080, file_type: "mp4", video_codec: "h265" },
+            gold: { maximum_duration: 45000, size: 1080, file_type: "mp4", video_codec: "h265" }
+        })
     });
 
     // ============================================================
@@ -878,9 +986,9 @@ if (!ua || ua.includes("Locket")) {
         ])
     });
     // ============================================================
-    // 9. NÂNG CẤP TOÀN DIỆN — LẤY THÊM TÍNH NĂNG TỪ BẢN DN
-    //    (ĐÃ BỎ: caption của tác giả khác, nút FILTER, PHOTOBOOTH)
+    // 9. TÍNH NĂNG NÂNG CAO (GỘP TỪ BẢN DN — BỎ CAPTION / FILTER UI / PHOTOBOOTH)
     //    Bản quyền: Văn Trường
+    //    Nguyên tắc: mỗi cờ khai báo đúng một lần, không phần nào ghi đè phần nào
     // ============================================================
 
     // --- 9.1 Cờ GOLD toàn hệ thống -------------------------------
@@ -891,112 +999,7 @@ if (!ua || ua.includes("Locket")) {
         user_is_gold: "true"
     });
 
-    // --- 9.2 CAMERA: hẹn giờ, góc siêu rộng, zoom, chất lượng -----
-    var camPlus = {};
-    try { camPlus = JSON.parse(obj.entries.camera || "{}"); } catch (e) { camPlus = {}; }
-    Object.assign(camPlus, {
-        timer_enabled: true,
-        camera_timer_enabled: true,
-        photo_timer_enabled: true,
-        capture_timer_enabled: true,
-        countdown_enabled: true,
-        timer_button: true,
-        timerButton: true,
-        show_timer_button: true,
-        showTimerButton: true,
-        camera_timer_button_enabled: true,
-        cameraTimerButtonEnabled: true,
-        timer_options: [3, 5, 10],
-        timerOptions: [3, 5, 10],
-        countdown_options: [3, 5, 10],
-        countdownOptions: [3, 5, 10],
-        ultra_wide: true,
-        ultraWide: true,
-        ultra_wide_enabled: true,
-        ultraWideEnabled: true,
-        wide_camera_enabled: true,
-        wideCameraEnabled: true,
-        zoom_enabled: true,
-        zoom_levels: [0.5, 1],
-        zoomLevels: [0.5, 1],
-        zoom_options: [0.5, 1],
-        zoomOptions: [0.5, 1],
-        zoom_button: false,
-        zoomButton: false,
-        show_zoom_button: false,
-        showZoomButton: false,
-        zoom_selector_enabled: false,
-        zoomSelectorEnabled: false,
-        volume_button: true,
-        volumeButton: true,
-        flash_button: true,
-        telephoto: true,
-        srgb: true,
-        lanczos: true
-    });
-    // Giữ đúng thời lượng 45s + bitrate nhẹ của Văn Trường (không lấy 60s của bản kia)
-    camPlus.gold_max_duration = MY_VIDEO_DURATION;
-    camPlus.goldMaxDuration = MY_VIDEO_DURATION;
-    camPlus.max_duration = MY_VIDEO_DURATION;
-    camPlus.maxDuration = MY_VIDEO_DURATION;
-    camPlus.quality_mbps = QUALITY_MBPS;
-    camPlus.qualityMbps = QUALITY_MBPS;
-    obj.entries.camera = JSON.stringify(camPlus);
-
-    var rollPlus = {};
-    try { rollPlus = JSON.parse(obj.entries.camera_roll || "{}"); } catch (e) { rollPlus = {}; }
-    Object.assign(rollPlus, {
-        video_max_duration: MY_VIDEO_DURATION,
-        videoMaxDuration: MY_VIDEO_DURATION,
-        trim_max_duration: MY_VIDEO_DURATION,
-        trimMaxDuration: MY_VIDEO_DURATION,
-        camera_roll_max_duration: MY_VIDEO_DURATION,
-        camera_roll_video_max_duration: MY_VIDEO_DURATION,
-        max_file_size: MAX_SIZE_BYTES,
-        max_upload_bytes: MAX_SIZE_BYTES,
-        max_size_bytes: MAX_SIZE_BYTES,
-        flash_button: true
-    });
-    obj.entries.camera_roll = JSON.stringify(rollPlus);
-
-    Object.assign(obj.entries, {
-        camera_timer_enabled: "true",
-        camera_timer_button_enabled: "true",
-        timer_button_enabled: "true",
-        show_timer_button: "true",
-        photo_timer_enabled: "true",
-        photo_timer_button_enabled: "true",
-        capture_timer_enabled: "true",
-        countdown_enabled: "true",
-        camera_timer_options: "[3,5,10]",
-        photo_timer_options: "[3,5,10]",
-        ultra_wide_enabled: "true",
-        ultraWideEnabled: "true",
-        camera_ultra_wide_enabled: "true",
-        camera_zoom_levels: "[0.5,1]",
-        camera_zoom_options: "[0.5,1]",
-        camera_zoom_button_enabled: "false",
-        zoom_button_enabled: "false",
-        show_zoom_button: "false",
-        zoom_selector_enabled: "false",
-        longer_videos: "true",
-        camera_roll_video_trimming_enabled: "true",
-        max_video_file_size: MAX_SIZE_BYTES.toString(),
-        photo_quality_balance: "quality",
-        android_photo_quality_balance: "quality",
-        upload_use_webp_thumbnail: "true",
-        android_upload_use_webp_thumbnail: "true",
-        camera_video_recording: JSON.stringify({
-            "default": { "maximum_duration": 45000, "size": 1080, "file_type": "mp4", "video_codec": "h265" },
-            "gold": { "maximum_duration": 45000, "size": 1080, "file_type": "mp4", "video_codec": "h265" }
-        }),
-        android_camera_video_recording: JSON.stringify({
-            "default": { "maximum_duration": 45000, "size": 1080, "file_type": "mp4", "video_codec": "h265" },
-            "gold": { "maximum_duration": 45000, "size": 1080, "file_type": "mp4", "video_codec": "h265" }
-        })
-    });
-
-    // --- 9.3 CAMERA THEME / MÀU CAMERA / ICON APP ----------------
+    // --- 9.2 CAMERA THEME / MÀU CAMERA / ICON APP / WIDGET FRAME ---
     Object.assign(obj.entries, {
         camera_themes_enabled: "true",
         camera_theme_enabled: "true",
@@ -1020,7 +1023,7 @@ if (!ua || ua.includes("Locket")) {
         widget_frames: "true"
     });
 
-    // --- 9.4 AI MOMENTS (xem & mở mờ, KHÔNG dùng filter AI) ------
+    // --- 9.3 AI MOMENTS: xem & mở mờ, không paywall --------------
     Object.assign(obj.entries, {
         ai_moments_enabled: "true",
         ai_moments_viewing_enabled: "true",
@@ -1040,30 +1043,6 @@ if (!ua || ua.includes("Locket")) {
         gold_moments_free_viewing: "true",
         exclusive_moments_free: "true"
     });
-
-    // --- 9.5 TẮT NÚT FILTER & PHOTOBOOTH (giữ đúng yêu cầu) ------
-    var noFilterConfig = {
-        showFilterButton: false, show_filter_button: false,
-        sheetEnabled: false, sheet_enabled: false,
-        openSheetImmediately: false, open_sheet_immediately: false,
-        filterGroups: [], filter_groups: [],
-        sheetFilters: [], sheet_filters: [],
-        pickerFilters: [], picker_filters: [],
-        remoteFilters: [], remote_filters: [],
-        filters: []
-    };
-    Object.assign(obj.entries, {
-        show_filter_button: "false",
-        camera_filter_enabled: "false",
-        camera_filters_enabled: "false",
-        camera_filter_sheet_enabled: "false",
-        camera_filter_picker_enabled: "false",
-        holiday_filters_enabled: "false",
-        ai_filters_enabled: "false"
-    });
-    obj.entries.camera_filter_config = JSON.stringify(noFilterConfig);
-    obj.entries.cameraFilterConfig = obj.entries.camera_filter_config;
-
 }
 
 $done({ body: JSON.stringify(obj) });
