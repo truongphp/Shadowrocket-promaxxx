@@ -1,6 +1,27 @@
 // ============================================================
 var LOCKET_WIDGET_FRAME_URL = "https://i.ibb.co/JFwCy0Lq/Shin-chan-1.png";
 var LOCKET_WIDGET_FRAME_UID = "custom_7e9a3c12f8b40d51";
+
+// ============================================================
+//  VĂN TRƯỜNG — BẢNG ĐIỀU KHIỂN (khai báo 1 lần, sửa 1 chỗ)
+//  Mắt 1 · GOLD  : khoá mở bằng VanTruong_Core.js (RevenueCat)
+//                  Test.js chỉ bật cờ, KHÔNG chứa logic RevenueCat
+//  Mắt 2 · CLOUDFLARE : Worker riêng của anh, mọi call AI/khung/auto 🔥 đi qua đây
+// ============================================================
+var VT_WORKER_HOST = "vantruong.cocxoai091107.workers.dev";
+var VT_WORKER_BASE = "https://" + VT_WORKER_HOST;
+var VT_GOLD_ENABLED = true;
+
+var VT_API = {
+    generateFilteredImage: VT_WORKER_BASE + "/generateFilteredImage",
+    getFilters: VT_WORKER_BASE + "/getFilters",
+    frames: VT_WORKER_BASE + "/frames",
+    aiKontext: VT_WORKER_BASE + "/ai/kontext",
+    aiCfImg2Img: VT_WORKER_BASE + "/ai/cf-img2img",
+    autoConfig: VT_WORKER_BASE + "/auto/config",
+    autoRunNow: VT_WORKER_BASE + "/auto/run-now",
+    debugLast: VT_WORKER_BASE + "/debug/last"
+};
 // ============================================================
 // Locket Remote Config Rewrite (Custom Clean Edition)
 // Endpoint: firebaseremoteconfig.googleapis.com
@@ -991,12 +1012,86 @@ if (!ua || ua.includes("Locket")) {
     //    Nguyên tắc: mỗi cờ khai báo đúng một lần, không phần nào ghi đè phần nào
     // ============================================================
 
-    // --- 9.1 Cờ GOLD toàn hệ thống -------------------------------
+    // ============================================================
+    // 9.1 · MẮT 1 — GOLD: MỞ KHOÁ TOÀN PHẦN
+    //   Thân bài (entitlements RevenueCat) do VanTruong_Core.js bơm vào,
+    //   ở đây chốt toàn bộ cờ mà app đọc để không còn paywall nào chặn.
+    // ============================================================
     Object.assign(obj.entries, {
+        // trạng thái tài khoản
         gold_active: "true",
         gold_user: "true",
         is_gold_user: "true",
-        user_is_gold: "true"
+        user_is_gold: "true",
+        has_gold: "true",
+        gold_enabled: "true",
+        is_gold: "true",
+        is_premium: "true",
+        premium_active: "true",
+        is_vip: "true",
+        subscription_active: "true",
+        subscription_status: "active",
+        subscriber_status: "active",
+        gold_subscription_active: "true",
+        gold_badge_enabled: "true",
+        gold_badge_visible: "true",
+        show_gold_badge: "true",
+
+        // tắt sạch paywall / upsell
+        paywall_enabled: "false",
+        show_paywall: "false",
+        should_show_paywall: "false",
+        paywall_required: "false",
+        force_paywall: "false",
+        upsell_enabled: "false",
+        show_upsell: "false",
+        gold_upsell_enabled: "false",
+        revenuecat_enabled: "false",
+        require_subscription: "false",
+        subscription_required: "false",
+        restore_purchases_required: "false",
+
+        // quyền lợi gold
+        gold_views_enabled: "true",
+        gold_views_free: "true",
+        gold_streaks_free: "true",
+        streak_recovery_enabled: "true",
+        streak_recovery_free: "true",
+        longer_videos_free: "true",
+        remove_ads: "true",
+        ads_enabled: "false",
+
+        // MẮT 1 — đầu mối gold nằm ở đâu (để soi nhanh khi lỗi)
+        vt_gold_enabled: VT_GOLD_ENABLED ? "true" : "false",
+        vt_gold_unlock_script: "VanTruong_Core.js",
+        vt_gold_source: "revenuecat"
+    });
+
+    // ============================================================
+    // 9.1b · MẮT 2 — CLOUDFLARE WORKER (gắn thẳng vào config)
+    //   App gọi AI filter / lấy khung / auto 🔥 đều trỏ về Worker của anh.
+    //   Core.js bắt request gốc rồi đổi Host sang Worker — khai báo dưới đây
+    //   là bản đồ để soi & đổi domain 1 chỗ khi anh đổi Worker.
+    // ============================================================
+    Object.assign(obj.entries, {
+        vt_worker_host: VT_WORKER_HOST,
+        vt_worker_base_url: VT_WORKER_BASE,
+        vt_api_map: JSON.stringify(VT_API),
+
+        ai_filter_endpoint: VT_API.generateFilteredImage,
+        ai_filter_base_url: VT_WORKER_BASE,
+        filter_api_base_url: VT_WORKER_BASE,
+        filters_endpoint: VT_API.getFilters,
+        generate_filtered_image_url: VT_API.generateFilteredImage,
+        get_filters_url: VT_API.getFilters,
+        frames_endpoint: VT_API.frames,
+        ai_kontext_endpoint: VT_API.aiKontext,
+        ai_proxy_enabled: "true",
+        ai_use_custom_endpoint: "true",
+        auto_react_config_url: VT_API.autoConfig,
+        auto_react_enabled: "true",
+        auto_react_interval_minutes: "5",
+        auto_react_emoji: "🔥"
     });
 
     // --- 9.2 CAMERA THEME / MÀU CAMERA / ICON APP / WIDGET FRAME ---
