@@ -1,11 +1,13 @@
 // ============================================================
-// LOCKET REMOTE CONFIG — BẢN SẠCH v2.3 (v2.2 + Photobooth chỉ khung PNG đã khoét lỗ)
+// LOCKET REMOTE CONFIG — BẢN CÁ NHÂN v3.0 (Văn Trường)
 // Tác giả: Văn Trường
-// Cập nhật: 10/12/2026 — v2.3: bỏ 12 khung không có lỗ trong suốt, chỉ giữ khung dùng được
-// - Mỗi cờ chỉ khai báo MỘT lần (không còn bật rồi tắt chéo giữa các phần)
-// - Hẹn giờ / zoom / góc siêu rộng: bật đồng bộ, nút hiện đầy đủ
-// - Thời lượng 45s, 0.8 Mbps, 100MB (giữ nguyên của tác giả)
-// - Không beacon, không request ra server lạ, không caption/filter UI của bản khác
+// Cập nhật: 11/12/2026 — v3.0: VÁ LẠI THANH BỘ LỌC theo đúng shape bản gốc
+// - Entry filter dùng filterType:"cutout" + category:"Photobooth" + tintColor
+//   + outputUrl + icon 6 field → khớp y 33 field của entry khung thật bản gốc
+// - Thêm celebrity_filter_config + bộ cờ filter y nguyên bản gốc
+// - 20 khung 1 ô PNG đã khoét lỗ (bỏ 12 khung đục/ô trắng)
+// - Không caption tag, không AI filter, không beacon, không gọi server lạ
+// - Hẹn giờ / zoom / góc siêu rộng / theme / caption / 45s / 100MB giữ nguyên v2.3
 // ============================================================
 var LOCKET_WIDGET_FRAME_URL = "https://i.ibb.co/JFwCy0Lq/Shin-chan-1.png";
 var LOCKET_WIDGET_FRAME_UID = "custom_7e9a3c12f8b40d51";
@@ -1053,135 +1055,46 @@ if (!ua || ua.includes("Locket")) {
     });
 
     // ============================================================
-    // 10. PHOTOBOOTH — 121 KHUNG PNG ĐÃ KHOÉT LỖ (bỏ toàn bộ khung đục/ô trắng)
-    //     Không gọi API/server riêng: chỉ tải file ảnh tĩnh từ CDN.
-    //     PB_CELLS = [1] → 20 khung 1 ô (~212KB). Thêm 2/3/4 ô nếu cần ghép nhiều tấm.
+    // 10. THANH BỘ LỌC + PHOTOBOOTH KHUNG 1 Ô  (v3.0 — port y shape bản gốc)
+    //
+    //     Bản gốc đang chạy được có 19 entry KHUNG THẬT (category Photobooth /
+    //     Frames), khác hẳn 65 entry AI. Shape khung thật gồm:
+    //       style:"cutout" · type:"normal" · filterType:"cutout"
+    //       category:"Photobooth" · tintColor · outputUrl:null
+    //       icon 6 field (url/iconUrl/remoteImage/sfSymbol/symbol/emoji)
+    //     v2.3 điền filterType:"normal" + thiếu category/tintColor/outputUrl
+    //     + icon thiếu symbol → app decode hỏng cả cục config, im lặng,
+    //     không sinh ra nút filter nào. Đây là chỗ đã vá.
+    //
+    //     Ảnh khung = PNG tĩnh trên CDN, đã đo có lỗ trong suốt thật.
+    //     Không gọi AI, không server riêng, không cần VPN, không tốn pin.
     // ============================================================
-    var PB_CELLS = [1];        // ⭐ chạy bộ 1 ô trước (đúng kiểu chụp 1 tấm).
-    //    Muốn bật thêm bộ 2/3/4 ô (dùng khi ghép nhiều tấm): đổi thành [1, 2, 3, 4]
-var PB_FRAMES = [
-  ["📸 Locket Camera", "https://i.ibb.co/qM92BZJN/pb-khung1-locket-camera.png", 1],
-  ["🎧 Trình Phát Nhạc PC", "https://i.ibb.co/JR6bpNTx/pb-khung1-spotify-PC.png", 1],
-  ["🩷 Trình Phát Nhạc Hồng", "https://i.ibb.co/Bd85vXd/pb-khung1-spotify-hong.png", 1],
-  ["🎀 Chụp Ghép Dễ Thương", "https://i.ibb.co/rftzQtJ8/pb-khung1-photobooth-cute.png", 1],
-  ["🎞️ Chụp Ghép Cổ Điển", "https://i.ibb.co/chvrZsq6/pb-khung1-frame-classic-pb.png", 1],
-  ["🐱 Hello Kitty Ngọt Ngào", "https://i.ibb.co/21DKfDpd/pb-khung1-hello-kitty-pastel-ngot-ngao.png", 1],
-  ["🎀 Khung Hello Kitty Hồng", "https://i.ibb.co/212LnDY4/pb-khung1-hello-kitty-hong-pastel.png", 1],
-  ["🎀 Nơ Dịu Nhẹ Viền Ren", "https://i.ibb.co/pvH98V12/pb-khung1-pastel-vien-ren.png", 1],
-  ["🌼 Hoa Xinh Dịu Nhẹ", "https://i.ibb.co/V0JVKzCz/pb-khung1-hoa-pastel-vien-xanh-xinh.png", 1],
-  ["🕷️ Nhện Đỏ", "https://i.ibb.co/DPDXpXDH/pb-khung1-spiderred.png", 1],
-  ["🌙 Không Gian Xanh", "https://i.ibb.co/PsM4mFBY/pb-khung1-khong-gian-xanh-pastel.png", 1],
-  ["⭐ Ngôi Sao Hồng", "https://i.ibb.co/JMjCMTq/pb-khung1-ngoi-sao-hong-pastel.png", 1],
-  ["🦭 Sò Hải Cẩu Dịu Nhẹ", "https://i.ibb.co/QFPpT42Q/pb-khung1-pastel-so-hai-cau.png", 1],
-  ["🖍️ Shin-Chan (1 ô)", "https://i.ibb.co/j9GqnqzG/pb-khung1-shin-chan.png", 1],
-  ["⭐ Hello Kitty & Sao", "https://i.ibb.co/KpBH441P/pb-khung1-anh-hellokitty-v-sao.png", 1],
-  ["⭐ Sao Vàng Xanh", "https://i.ibb.co/twnZnRCK/pb-khung1-xanh-tay-sao-vang.png", 1],
-  ["🎂 Sinh Nhật Hello Kitty", "https://i.ibb.co/Mx5cRQ41/pb-khung1-sinh-nhat-hello-kitty.png", 1],
-  ["💿 Khung Thập Niên 2000 Silver Holo", "https://i.ibb.co/wZbz4TGv/pb-khung1-y2k-silver-holo.png", 1],
-  ["👖 Khung Denim Cá Tính", "https://i.ibb.co/Hf2QXz3H/pb-khung1-denim-ripped.png", 1],
-  ["🎞️ Khung Cuộn Phim Hoài Cổ", "https://i.ibb.co/1f56bB2H/pb-khung1-film-nostalgia.png", 1],
-  ["🎞️ Polaroid Cổ Điển (2 ô)", "https://i.ibb.co/LXNdDjTq/pb-khung2-Polaroid-vintage.png", 2],
-  ["🎄 Giáng Sinh Len Ấm (2 ô)", "https://i.ibb.co/233fXMdF/pb-khung2-merry-christmas.png", 2],
-  ["🖤 Soulmate (2 ô)", "https://i.ibb.co/svMSY8tv/pb-khung2-soulmate.png", 2],
-  ["💌 Tình Yêu Postcard (2 ô)", "https://i.ibb.co/mCjwcWzp/pb-khung2-love-postcard.png", 2],
-  ["📷 Camera Kỷ Niệm (2 ô)", "https://i.ibb.co/pvVyhPTT/pb-khung2-camera-pic.png", 2],
-  ["📸 Hai Tấm Xinh Xinh (2 ô)", "https://i.ibb.co/s8v3t3s/pb-khung2-anhdep.png", 2],
-  ["🎞️ Ký Ức Polaroid (2 ô)", "https://i.ibb.co/HL5vrTyB/pb-khung2-anhco.png", 2],
-  ["🚶 Hẹn Nhau Đi Chơi (2 ô)", "https://i.ibb.co/dJrDLFdR/pb-khung2-di-choi-thoi.png", 2],
-  ["👗 Lên Đồ Đi Chơi (2 ô)", "https://i.ibb.co/tptL8rTs/pb-khung2-len-do.png", 2],
-  ["📰 Tin Nóng Hôm Nay (2 ô)", "https://i.ibb.co/TxZz1LZP/pb-khung2-tin-nong.png", 2],
-  ["❤️ Tháng Ngày Bên Nhau (2 ô)", "https://i.ibb.co/nM9ck8n1/pb-khung2-thang-ngay-ben-nhau.png", 2],
-  ["📷 Góc Máy Thanh Xuân (2 ô)", "https://i.ibb.co/Q702sBD4/pb-khung2-may-anh.png", 2],
-  ["📰 The Tình Yêu Times (2 ô)", "https://i.ibb.co/cjj1b41/pb-khung2-thelove.png", 2],
-  ["👕 Outfit Check (2 ô)", "https://i.ibb.co/q33Y6XBt/pb-khung2-outfit.png", 2],
-  ["💌 Thư Tình Ngọt Ngào (2 ô)", "https://i.ibb.co/tGS73Cb/pb-khung2-thu-tinh.png", 2],
-  ["🛵 Cưới Vespa (2 ô)", "https://i.ibb.co/4Rc6t4wk/pb-khung2-cuoi-vespa.png", 2],
-  ["☁️ Cinnamoroll Đôi Mình (2 ô)", "https://i.ibb.co/cSXjLD1p/pb-khung2-cinnamoroll.png", 2],
-  ["🦌 Giáng Sinh Tuần Lộc (3 ô)", "https://i.ibb.co/prsH9f2D/pb-khung3-christmas1.png", 3],
-  ["🎄 Giáng Sinh Selfie (3 ô)", "https://i.ibb.co/mrXhxB8r/pb-khung3-christmas2.png", 3],
-  ["🎅 Ho Ho Ho! (3 ô)", "https://i.ibb.co/5x12NqMr/pb-khung3-christmas3.png", 3],
-  ["🩷 Chúng Mình Là Bạn (3 ô)", "https://i.ibb.co/1GjhMxjy/pb-khung3-we-are-friend.png", 3],
-  ["💙 Hương Vị Tình Yêu (3 ô)", "https://i.ibb.co/ccTcxLkh/pb-khung3-taste-of-love.png", 3],
-  ["🔍 Google: Tình Yêu Là Gì? (3 ô)", "https://i.ibb.co/CpXsvnD6/pb-khung3-google.png", 3],
-  ["📱 Photo iPhone (3 ô)", "https://i.ibb.co/rKjTNJGN/pb-khung3-photo-iphone.png", 3],
-  ["🎞️ Polaroid Kỷ Niệm (3 ô)", "https://i.ibb.co/KRmvDMv/pb-khung3-polaroid2.png", 3],
-  ["🐆 Da Báo (3 ô)", "https://i.ibb.co/60SxrSfM/pb-khung3-da-bao.png", 3],
-  ["✌️ Một Hai Ba (3 ô)", "https://i.ibb.co/SX2XNR2H/pb-khung3-mothaiba.png", 3],
-  ["☀️ Ngày Mai Tươi Sáng (3 ô)", "https://i.ibb.co/6JJ4bpRz/pb-khung3-ngay-mai-tuoi-sang.png", 3],
-  ["🌲 Memory Lane (3 ô)", "https://i.ibb.co/Z6qGH95K/pb-khung3-memory.png", 3],
-  ["🎵 Vinyl Memories (3 ô)", "https://i.ibb.co/Y4Wg5LLK/pb-khung3-Vinyl.png", 3],
-  ["📸 Polaroid Nhật Ký (3 ô)", "https://i.ibb.co/99qqLC2C/pb-khung3-Polaroid.png", 3],
-  ["✨ Photo Dump Hôm Nay (3 ô)", "https://i.ibb.co/ZpBk2qsn/pb-khung3-photodump.png", 3],
-  ["👯 Hội Bạn Thân (3 ô)", "https://i.ibb.co/r9FrQNN/pb-khung3-hoi-ban-than.png", 3],
-  ["💕 Hẹn Nhau Nha (3 ô)", "https://i.ibb.co/rGn7k7ZX/pb-khung3-hen-nha.png", 3],
-  ["❤️ Tình Yêu So Much (3 ô)", "https://i.ibb.co/VWBhSL5V/pb-khung3-love-so-much.png", 3],
-  ["🎄 Thư Giáng Sinh (4 ô)", "https://i.ibb.co/YF00nDj6/pb-khung4-merry-christmas.png", 4],
-  ["❄️ Giáng Sinh Tuyết Xanh (4 ô)", "https://i.ibb.co/SXTc7j3j/pb-khung4-christmas-palette.png", 4],
-  ["🎂 Sinh Nhật Thập Niên 2000 (4 ô)", "https://i.ibb.co/DfqT9Gvx/pb-khung4-happy-birthday.png", 4],
-  ["📕 Sổ Dán Ảnh Đỏ (4 ô)", "https://i.ibb.co/6cnQVdCQ/pb-khung4-scrapbook-do.png", 4],
-  ["💛 Likeble (4 ô)", "https://i.ibb.co/xKYkHGmF/pb-khung4-likeble.png", 4],
-  ["📸 Razzle Dazzle (4 ô)", "https://i.ibb.co/ZpdY2H71/pb-khung4-razzle.png", 4],
-  ["📰 Your Title (4 ô)", "https://i.ibb.co/35TDrj7n/pb-khung4-your-title.png", 4],
-  ["🎞️ Soulmate Cuộn Phim (4 ô)", "https://i.ibb.co/C3cyySQR/pb-khung4-soulmate-film.png", 4],
-  ["📸 Mimi Say Cheese (4 ô)", "https://i.ibb.co/sJHFq9j9/pb-khung4-mimi.png", 4],
-  ["🧚 Fairy Cuộn Phim (4 ô)", "https://i.ibb.co/BHrQGyPf/pb-khung4-fairy-film.png", 4],
-  ["📷 Foto Lush (4 ô)", "https://i.ibb.co/vx6CdPYc/pb-khung4-foto-lush.png", 4],
-  ["📷 Photoism (4 ô)", "https://i.ibb.co/bg1Dw53w/pb-khung4-photoism.png", 4],
-  ["⭐ Twinkle Booth (4 ô)", "https://i.ibb.co/fh9wYNX/pb-khung4-twinkle-booth.png", 4],
-  ["🎞️ Equinox Studio (4 ô)", "https://i.ibb.co/gZhnjZ7V/pb-khung4-equinox.png", 4],
-  ["💌 I Tình Yêu You (4 ô)", "https://i.ibb.co/Z1fb9Yh5/pb-khung4-i-love-you.png", 4],
-  ["🎞️ Cuộn Phim 35mm (4 ô)", "https://i.ibb.co/whHGH0MK/pb-khung4-film.png", 4],
-  ["🧥 Denim & Kem (4 ô)", "https://i.ibb.co/mCnq1mMS/pb-khung4-dream-cream.png", 4],
-  ["📒 Sổ Dán Ảnh Kỷ Niệm (4 ô)", "https://i.ibb.co/tTJdynGR/pb-khung4-scrapbook.png", 4],
-  ["🩷 So Cool (4 ô)", "https://i.ibb.co/FqKGm5qJ/pb-khung4-so-cool.png", 4],
-  ["🍓 Berry Days (4 ô)", "https://i.ibb.co/7dbRpNJX/pb-khung4-berry-days.png", 4],
-  ["💜 Happy Snap (4 ô)", "https://i.ibb.co/pBjNNLqC/pb-khung4-happy-snap.png", 4],
-  ["☁️ Sky Diary (4 ô)", "https://i.ibb.co/bjqY3RKJ/pb-khung4-sky-diary.png", 4],
-  ["🎀 Chụp Ghép 4 ô", "https://i.ibb.co/hxppY9Lp/pb-khung4-4cut.png", 4],
-  ["💿 Chụp Ghép Thập Niên 2000 Holo (4 ô)", "https://i.ibb.co/JFQQGLpm/pb-khung4-holo-4cut.png", 4],
-  ["📜 Chụp Ghép Sổ Dán Ảnh (4 ô)", "https://i.ibb.co/gLBgvDvc/pb-khung4-scrapbook-ripped-4cut.png", 4],
-  ["📄 Chụp Ghép Ripped Paper (4 ô)", "https://i.ibb.co/fwX2kqn/pb-khung4-ripped-paper-4cut.png", 4],
-  ["👖 Chụp Ghép Denim 4 ô", "https://i.ibb.co/pvhMQFqf/pb-khung4-denim-ripped-2x2.png", 4],
-  ["🌌 Đêm Đầy Sao (4 ô)", "https://i.ibb.co/mL95gjC/pb-khung4-dem-day-sao.png", 4],
-  ["🦆 Vịt Đi Dã Ngoại (4 ô)", "https://i.ibb.co/nN6103DG/pb-khung4-vit-da-ngoai.png", 4],
-  ["🥑 Bơ Xanh Mơ Màng (4 ô)", "https://i.ibb.co/gLc8TZwf/pb-khung4-bo-xanh.png", 4],
-  ["🐶 Snoopy & Bạn Bè (4 ô)", "https://i.ibb.co/LXxNrSWy/pb-khung4-snoopy.png", 4],
-  ["🎨 Hội Bạn Hoạt Hình (4 ô)", "https://i.ibb.co/sJRdg8vh/pb-khung4-hoi-ban-hoat-hinh.png", 4],
-  ["🦖 Khủng Long Dịu Nhẹ (4 ô)", "https://i.ibb.co/b80KZ2r/pb-khung4-khung-long-pastel.png", 4],
-  ["💜 BT21 Disco Tím (4 ô)", "https://i.ibb.co/WNH28JC3/pb-khung4-bt21-tim.png", 4],
-  ["🍪 Gấu Bánh Cookie (4 ô)", "https://i.ibb.co/KcWGRbgf/pb-khung4-gau-cookie.png", 4],
-  ["🧋 Capybara Trà Sữa (4 ô)", "https://i.ibb.co/MKRWvmk/pb-khung4-capybara-tra-sua.png", 4],
-  ["🍮 Tiệm Pudding Vàng (4 ô)", "https://i.ibb.co/hJCbLyLh/pb-khung4-pudding-vang.png", 4],
-  ["🥐 Tiệm Bánh Mèo Mơ (4 ô)", "https://i.ibb.co/ync3BpkT/pb-khung4-meo-tiem-banh.png", 4],
-  ["☁️ Cinnamoroll Mây Xanh (4 ô)", "https://i.ibb.co/yBh25xPx/pb-khung4-cinnamoroll-may-xanh.png", 4],
-  ["🍌 Minions Tinh Nghịch (4 ô)", "https://i.ibb.co/bR1fJD0y/pb-khung4-minions.png", 4],
-  ["🍯 Tiệm Bánh Mật Ong (4 ô)", "https://i.ibb.co/gZDMzLDT/pb-khung4-tiem-banh-mat-ong.png", 4],
-  ["🌿 Totoro Rừng Xanh (4 ô)", "https://i.ibb.co/tPCXrzN5/pb-khung4-totoro-rung-xanh.png", 4],
-  ["🖤 Kuromi Nơ Tím (4 ô)", "https://i.ibb.co/cKSc7sw5/pb-khung4-kuromi-no-tim.png", 4],
-  ["🌈 Cún Vàng Cầu Vồng (4 ô)", "https://i.ibb.co/Lh9qXCC9/pb-khung4-cho-vang-cau-vong.png", 4],
-  ["🔍 Conan Thám Tử Nhí (4 ô)", "https://i.ibb.co/dsTmhh0d/pb-khung4-conan-trinh-tham.png", 4],
-  ["🍓 Thỏ Dâu Tây (4 ô)", "https://i.ibb.co/W4YZVHZW/pb-khung4-tho-dau-tay.png", 4],
-  ["👼 Cinnamoroll Thiên Thần (4 ô)", "https://i.ibb.co/4R5c4s7y/pb-khung4-cinnamoroll-thien-than.png", 4],
-  ["❤️ BT21 Rực Rỡ (4 ô)", "https://i.ibb.co/vvY4RYsS/pb-khung4-bt21-do.png", 4],
-  ["☕ Capybara Tiệm Cà Phê (4 ô)", "https://i.ibb.co/60jQ2f3f/pb-khung4-capybara-ca-phe.png", 4],
-  ["🎀 My Melody Hồng (4 ô)", "https://i.ibb.co/Pv8yJvcp/pb-khung4-my-melody-hong.png", 4],
-  ["🧋 Loopy Trà Sữa (4 ô)", "https://i.ibb.co/bjt3cQ70/pb-khung4-loopy-tra-sua.png", 4],
-  ["🐨 Koala Ngủ Trên Mây (4 ô)", "https://i.ibb.co/RknLZ8Sf/pb-khung4-koala-may-xanh.png", 4],
-  ["🌱 Totoro Khu Vườn Nhỏ (4 ô)", "https://i.ibb.co/bMP3vp4d/pb-khung4-totoro.png", 4],
-  ["💜 Kuromi Tím Mộng Mơ (4 ô)", "https://i.ibb.co/wNMKRFpn/pb-khung4-kuromi-tim.png", 4],
-  ["🌙 Gấu Ngủ Trăng Sao (4 ô)", "https://i.ibb.co/1GpMwDVm/pb-khung4-gau-ngu-trang-sao.png", 4],
-  ["🎉 BT21 Tiệc Tùng (4 ô)", "https://i.ibb.co/Y4JGdtRB/pb-khung4-bt21-party.png", 4],
-  ["📘 Sổ Dán Ảnh Xanh Dịu (4 ô)", "https://i.ibb.co/xK7ybYPr/pb-khung4-scrapbook-xanh.png", 4],
-  ["🌼 Vịt Trong Vườn Hoa (4 ô)", "https://i.ibb.co/MxSWVFWS/pb-khung4-vit-vuon-hoa.png", 4],
-  ["💜 BTS Tím Yêu Thương (4 ô)", "https://i.ibb.co/rGvvfDv4/pb-khung4-bts.png", 4],
-  ["🕵️ Conan Phá Án (4 ô)", "https://i.ibb.co/4nYH8Mvr/pb-khung4-conan.png", 4],
-  ["🩵 CORTIS Xanh Thanh Xuân (4 ô)", "https://i.ibb.co/Vp0QWcj7/pb-khung4-cortis.png", 4],
-  ["🔔 Doraemon & Hội Bạn (4 ô)", "https://i.ibb.co/kVKFrSc4/pb-khung4-doraemon.png", 4],
-  ["🐉 Dragon Ball Bùng Nổ (4 ô)", "https://i.ibb.co/zWfhzwzL/pb-khung4-dragon-ball.png", 4],
-  ["🏴‍☠️ One Piece Ra Khơi (4 ô)", "https://i.ibb.co/ymBz6PxW/pb-khung4-one-piece.png", 4],
-  ["🌙 Thủy Thủ Mặt Trăng (4 ô)", "https://i.ibb.co/rGYcQ96C/pb-khung4-thuy-thu-mat-trang.png", 4],
-  ["🌈 Shin Cậu Bé Bút Chì (4 ô)", "https://i.ibb.co/Mks6JYLR/pb-khung4-shin-cau-vong.png", 4]
-];
+
+    var PB_CELLS = [1];        // [1] = chỉ khung 1 ô (đúng kiểu chụp 1 tấm).
+                               // Muốn bật thêm bộ ghép nhiều tấm: [1, 2, 3, 4]
+
+    var PB_FRAMES = [
+      ["Photobooth Locket Camera",        "https://i.ibb.co/qM92BZJN/pb-khung1-locket-camera.png", 1],
+      ["Trình Phát Nhạc PC",              "https://i.ibb.co/JR6bpNTx/pb-khung1-spotify-PC.png", 1],
+      ["Trình Phát Nhạc Hồng",            "https://i.ibb.co/Bd85vXd/pb-khung1-spotify-hong.png", 1],
+      ["Chụp Ghép Dễ Thương",             "https://i.ibb.co/rftzQtJ8/pb-khung1-photobooth-cute.png", 1],
+      ["Chụp Ghép Cổ Điển",               "https://i.ibb.co/chvrZsq6/pb-khung1-frame-classic-pb.png", 1],
+      ["Hello Kitty Ngọt Ngào",           "https://i.ibb.co/21DKfDpd/pb-khung1-hello-kitty-pastel-ngot-ngao.png", 1],
+      ["Khung Hello Kitty Hồng",          "https://i.ibb.co/212LnDY4/pb-khung1-hello-kitty-hong-pastel.png", 1],
+      ["Nơ Dịu Nhẹ Viền Ren",             "https://i.ibb.co/pvH98V12/pb-khung1-pastel-vien-ren.png", 1],
+      ["Hoa Xinh Dịu Nhẹ",                "https://i.ibb.co/V0JVKzCz/pb-khung1-hoa-pastel-vien-xanh-xinh.png", 1],
+      ["Nhện Đỏ",                         "https://i.ibb.co/DPDXpXDH/pb-khung1-spiderred.png", 1],
+      ["Không Gian Xanh",                 "https://i.ibb.co/PsM4mFBY/pb-khung1-khong-gian-xanh-pastel.png", 1],
+      ["Ngôi Sao Hồng",                   "https://i.ibb.co/JMjCMTq/pb-khung1-ngoi-sao-hong-pastel.png", 1],
+      ["Sò Hải Cẩu Dịu Nhẹ",              "https://i.ibb.co/QFPpT42Q/pb-khung1-pastel-so-hai-cau.png", 1],
+      ["Shin-Chan",                       "https://i.ibb.co/j9GqnqzG/pb-khung1-shin-chan.png", 1],
+      ["Hello Kitty & Sao",               "https://i.ibb.co/KpBH441P/pb-khung1-anh-hellokitty-v-sao.png", 1],
+      ["Sao Vàng Xanh",                   "https://i.ibb.co/twnZnRCK/pb-khung1-xanh-tay-sao-vang.png", 1],
+      ["Sinh Nhật Hello Kitty",           "https://i.ibb.co/Mx5cRQ41/pb-khung1-sinh-nhat-hello-kitty.png", 1],
+      ["Khung Thập Niên 2000 Silver Holo","https://i.ibb.co/wZbz4TGv/pb-khung1-y2k-silver-holo.png", 1],
+      ["Khung Denim Cá Tính",             "https://i.ibb.co/Hf2QXz3H/pb-khung1-denim-ripped.png", 1],
+      ["Khung Cuộn Phim Hoài Cổ",         "https://i.ibb.co/1f56bB2H/pb-khung1-film-nostalgia.png", 1]
+    ];
 
     var PB_COLORS = {
         1: ["#FFD6E0", "#FFE4EC"],
@@ -1189,59 +1102,144 @@ var PB_FRAMES = [
         3: ["#E5D6FF", "#CFB8FF"],
         4: ["#D6F5E4", "#B8F0CE"]
     };
-    var PB_SYM = { 1: "square", 2: "rectangle.split.2x1", 3: "rectangle.split.3x1", 4: "square.grid.2x2" };
     var PB_TITLE = {
-        1: { en: "Photobooth 1 ô", vi: "Photobooth 1 ô" },
+        1: { en: "Photobooth 📸", vi: "Photobooth 📸" },
         2: { en: "Photobooth 2 ô", vi: "Photobooth 2 ô" },
         3: { en: "Photobooth 3 ô", vi: "Photobooth 3 ô" },
         4: { en: "Photobooth 4 ô", vi: "Photobooth 4 ô" }
     };
 
-    var pbAll = [], pbIds = [], pbGroups = [], pbSeq = { 1: 0, 2: 0, 3: 0, 4: 0 };
+    // slug cho id + prompt ngắn, y như bản gốc (bản gốc: id "frame_berry_days",
+    // prompt "pb_strawberry" — style cutout nên prompt không được đem đi gọi AI)
+    function pbSlug(s) {
+        var m = { "à":"a","á":"a","ả":"a","ã":"a","ạ":"a","ă":"a","ằ":"a","ắ":"a","ẳ":"a","ẵ":"a","ặ":"a",
+                  "â":"a","ầ":"a","ấ":"a","ẩ":"a","ẫ":"a","ậ":"a","đ":"d",
+                  "è":"e","é":"e","ẻ":"e","ẽ":"e","ẹ":"e","ê":"e","ề":"e","ế":"e","ể":"e","ễ":"e","ệ":"e",
+                  "ì":"i","í":"i","ỉ":"i","ĩ":"i","ị":"i",
+                  "ò":"o","ó":"o","ỏ":"o","õ":"o","ọ":"o","ô":"o","ồ":"o","ố":"o","ổ":"o","ỗ":"o","ộ":"o",
+                  "ơ":"o","ờ":"o","ớ":"o","ở":"o","ỡ":"o","ợ":"o",
+                  "ù":"u","ú":"u","ủ":"u","ũ":"u","ụ":"u","ư":"u","ừ":"u","ứ":"u","ử":"u","ữ":"u","ự":"u",
+                  "ỳ":"y","ý":"y","ỷ":"y","ỹ":"y","ỵ":"y" };
+        return String(s).toLowerCase().replace(/[^a-z0-9\s_-]/g, function (c) {
+            return m[c] || (c === "&" ? "va" : "");
+        }).trim().replace(/[\s-]+/g, "_").replace(/_+/g, "_");
+    }
+
+    // Một entry filter — 34 field, đúng thứ tự + kiểu dữ liệu của entry khung thật
+    // trong bản gốc (không thêm bớt field nào).
+    function pbEntry(id, name, url, prompt, colors) {
+        return {
+            uid: id,
+            id: id,
+            name: name,
+            category: "Photobooth",
+            prompt: prompt,
+            style: "cutout",
+            type: "normal",
+            filterType: "cutout",
+            overlay: true,
+            imageUrl: url,
+            iconUrl: url,
+            overlayImageUrl: url,
+            overlayImageURL: url,
+            tintColor: colors[0],
+            colors: colors,
+            captureButtonColors: colors.slice(),
+            icon: {
+                url: url,
+                iconUrl: url,
+                remoteImage: url,
+                sfSymbol: "square.grid.2x2",
+                symbol: "square.grid.2x2",
+                emoji: ""
+            },
+            outputUrl: null,
+            productUrl: null,
+            textColor: "#FFFFFF",
+            referenceImages: [],
+            requires_gold: false,
+            requiresGold: false,
+            is_gold: false,
+            isGold: false,
+            unlocked: true,
+            is_unlocked: true,
+            isUnlocked: true,
+            free: true,
+            allowsTryFilter: true,
+            allows_try_filter: true,
+            tryButtonEnabled: true,
+            try_button_enabled: true
+        };
+    }
+
+    var pbObjs = [], pbPick = [], pbCellsById = {}, pbGroups = [], pbSeq = { 1: 0, 2: 0, 3: 0, 4: 0 };
 
     PB_FRAMES.forEach(function (it) {
         var name = it[0], url = it[1], cells = it[2];
         if (PB_CELLS.indexOf(cells) === -1) return;
         pbSeq[cells]++;
-        var id = "pb" + cells + "_" + ("00" + pbSeq[cells]).slice(-3);
-        var c = PB_COLORS[cells];
-        pbAll.push({
-            uid: id, id: id, name: name, category: "Photobooth", cells: cells,
-            prompt: "", style: "overlay", type: "normal", filterType: "overlay", overlay: true,
-            imageUrl: url, overlayImageUrl: url, iconUrl: url,
-            icon: { url: url, sfSymbol: PB_SYM[cells], emoji: "" },
-            colors: c, captureButtonColors: c, textColor: "#FFFFFF",
-            requires_gold: false, requiresGold: false, is_gold: false, isGold: false,
-            unlocked: true, is_unlocked: true, isUnlocked: true, free: true
-        });
-        pbIds.push(id);
+        var id = "pb_single_" + pbSlug(name);
+        pbObjs.push(pbEntry(id, name, url, "pb_" + pbSlug(name), PB_COLORS[cells]));
+        pbPick.push(id);
+        pbCellsById[id] = cells;
     });
 
     PB_CELLS.forEach(function (cells) {
-        var ids = pbAll.filter(function (f) { return f.cells === cells; }).map(function (f) { return f.id; });
+        var ids = pbPick.filter(function (id) { return pbCellsById[id] === cells; });
         if (!ids.length) return;
-        pbGroups.push({ id: "pb_group_" + cells, title: PB_TITLE[cells], name: PB_TITLE[cells].vi, filterIds: ids, filter_ids: ids });
+        pbGroups.push({
+            id: "group_photobooth_" + cells,
+            title: PB_TITLE[cells],
+            filterIds: ids,
+            filter_ids: ids
+        });
     });
 
+    // Wrapper giống hệt bản gốc (19 key, cùng tên — app parse theo đúng bộ này)
     var pbConfig = {
         showFilterButton: true, show_filter_button: true,
         allowsCustomFilters: true, allows_custom_filters: true,
-        sheetEnabled: true, sheet_enabled: true,
         referenceImageAttachmentEnabled: true, reference_image_attachment_enabled: true,
-        pickerFilters: pbIds, picker_filters: pbIds,
+        sheetEnabled: true, sheet_enabled: true,
+        openSheetImmediately: false, open_sheet_immediately: false,
+        pickerFilters: pbPick, picker_filters: pbPick,
         filterGroups: pbGroups, filter_groups: pbGroups,
         sheetFilters: pbGroups, sheet_filters: pbGroups,
-        remoteFilters: pbAll, remote_filters: pbAll, filters: pbAll,
-        maxFilters: 200, filter_max_count: 200
+        remoteFilters: pbObjs, remote_filters: pbObjs, filters: pbObjs
     };
 
     obj.entries.camera_filter_config = JSON.stringify(pbConfig);
     obj.entries.cameraFilterConfig = obj.entries.camera_filter_config;
-    obj.entries.camera_filter_sheet_enabled = "true";
-    obj.entries.allows_custom_filters = "true";
-    obj.entries.filter_selection_enabled = "true";
-    obj.entries.unlocked_filters = "true";
-    obj.entries.all_filters_free = "true";
+
+    // --- 10.1 Bộ cờ giống HỆT bản gốc (danh sách + giá trị y nguyên) --------
+    ["camera_filters_enabled","camera_filter_enabled","camera_filter_sheet_enabled","camera_filter_picker_enabled",
+     "holiday_filters_enabled","ai_filters_enabled","ai_filters_free","holiday_filters_free",
+     "free_filters_enabled","filter_selection_enabled","camera_filter_sheet_selection_enabled","sheet_filters_selectable",
+     "dismiss_filter_sheet_on_select","allows_custom_filters","all_filters_free","unlocked_filters","is_us_user",
+     "is_gold","has_gold","is_gold_user","user_is_gold","gold_user","gold_active"
+    ].forEach(function (k) { obj.entries[k] = "true"; });
+
+    ["camera_filter_gold_only","camera_filters_gold_only","holiday_filters_gold_only","filter_gold_only","filters_gold_only",
+     "ai_filter_gold_only","ai_filters_gold_only","filter_paywall_enabled","camera_filter_paywall_enabled","filter_upsell_enabled",
+     "require_gold_for_filters","require_gold_for_filter","requires_gold_for_filters","requires_gold_for_filter",
+     "requires_gold_for_camera_filters","camera_filter_requires_gold","camera_filters_require_gold","ai_filter_requires_gold",
+     "ai_filters_require_gold","filter_requires_gold","filters_require_gold","filtered_image_requires_gold",
+     "filtered_images_require_gold","filtered_image_gold_only","filtered_images_gold_only"
+    ].forEach(function (k) { obj.entries[k] = "false"; });
+
+    obj.entries.country_code = "US";
+    obj.entries.region_code = "US";
+    obj.entries.camera_filter_max_count = "50";
+    obj.entries.max_camera_filters = "50";
+    obj.entries.celebrity_filter_config = JSON.stringify({
+        celebrityUid: "locket_admin_custom",
+        cameraFilterConfig: pbConfig
+    });
+
+    // Không cache config → mỗi lần mở app đều nhận bản đã vá
+    obj.entries.cache_ttl_seconds = "0";
+    obj.entries.client_cache_ttl_sec = "0";
+    obj.entries.minimum_fetch_interval_seconds = "0";
 
 }
 
