@@ -1,15 +1,15 @@
 // ============================================================
-// LOCKET REMOTE CONFIG — BẢN CÁ NHÂN v3.0 (Văn Trường)
+var LOCKET_WIDGET_FRAME_URL// ============================================================
+// LOCKET REMOTE CONFIG - BAN CÁ NHÂN (Văn Trường) - v3.1 SHARE EDITION
 // Tác giả: Văn Trường
-// Cập nhật: 11/12/2026 — v3.0: VÁ LẠI THANH BỘ LỌC theo đúng shape bản gốc
-// - Entry filter dùng filterType:"cutout" + category:"Photobooth" + tintColor
-//   + outputUrl + icon 6 field → khớp y 33 field của entry khung thật bản gốc
-// - Thêm celebrity_filter_config + bộ cờ filter y nguyên bản gốc
-// - 20 khung 1 ô PNG đã khoét lỗ (bỏ 12 khung đục/ô trắng)
-// - Không caption tag, không AI filter, không beacon, không gọi server lạ
-// - Hẹn giờ / zoom / góc siêu rộng / theme / caption / 45s / 100MB giữ nguyên v2.3
+// Cập nhật: 12/12/2026
+// - 20 khung Photobooth 1 ô, style cutout (app tự tải PNG đè tại máy, 0 server)
+// - Ảnh khung host riêng: locket-frames-vantruong.pages.dev (bộ nén 2.4MB)
+// - Đã bỏ 6 cờ rollcall (đúng như ghi chú "không caption tag")
+// - Giữ ai_filters_enabled = true (tắt là mất luôn tab chứa photobooth)
+// - Hẹn giờ / zoom / góc siêu rộng / theme / caption / 45s / 100MB giữ nguyên
 // ============================================================
-var LOCKET_WIDGET_FRAME_URL = "https://i.ibb.co/JFwCy0Lq/Shin-chan-1.png";
+ = "https://locket-frames-vantruong.pages.dev/frames/Shin-chan-1.png";
 var LOCKET_WIDGET_FRAME_UID = "custom_7e9a3c12f8b40d51";
 // ============================================================
 // Locket Remote Config Rewrite (Custom Clean Edition)
@@ -35,7 +35,7 @@ if (!ua || ua.includes("Locket")) {
     // Ép trạng thái cập nhật và vô hiệu hóa cache cũ của iOS
     obj.state = "UPDATE";
     obj.templateVersion = String(Date.now());
-    obj.Attention = "Chúc mừng bạn! Vui lòng không bán hoặc chia sẻ cho người khác!";
+    obj.Attention = "Locket by Văn Trường - bản share. Cập nhật khung tự động.";
     obj.entries = obj.entries || {};
     obj.entries.cache_ttl_seconds = "0";
     obj.entries.client_cache_ttl_sec = "0";
@@ -508,12 +508,6 @@ if (!ua || ua.includes("Locket")) {
         calendar_delete_moment_enabled: "true",
         calendar_rewind_enabled: "false",
         locket_yearbook_story_sharing_encouraged: "true",
-        rollcall_enabled: "true",
-        rollcall_comment_actions: "true",
-        rollcall_profile_button: "true",
-        rollcall_prompt_export_after_share: "true",
-        rollcall_confirm_skip_tagging: "false",
-        rollcall_tap_to_tag_enabled: "false",
         moment_upload_queue_persistence_v2: "1"
     });
 
@@ -530,7 +524,7 @@ if (!ua || ua.includes("Locket")) {
         widget_sync_token_reload_mode: "clearTokenNever",
         widget_frame_event: JSON.stringify({
             uid: typeof LOCKET_WIDGET_FRAME_UID === "string" ? LOCKET_WIDGET_FRAME_UID : "blank",
-            url: typeof LOCKET_WIDGET_FRAME_URL === "string" ? LOCKET_WIDGET_FRAME_URL : "https://i.ibb.co/JFwCy0Lq/Shin-chan-1.png",
+            url: typeof LOCKET_WIDGET_FRAME_URL === "string" ? LOCKET_WIDGET_FRAME_URL : "https://locket-frames-vantruong.pages.dev/frames/Shin-chan-1.png",
             use_local_time_zone: true,
             placement: "below",
             start_at: "2020-01-01T00:00:00",
@@ -1074,26 +1068,26 @@ if (!ua || ua.includes("Locket")) {
                                // Muốn bật thêm bộ ghép nhiều tấm: [1, 2, 3, 4]
 
     var PB_FRAMES = [
-      ["Photobooth Locket Camera",        "https://i.ibb.co/qM92BZJN/pb-khung1-locket-camera.png", 1],
-      ["Trình Phát Nhạc PC",              "https://i.ibb.co/JR6bpNTx/pb-khung1-spotify-PC.png", 1],
-      ["Trình Phát Nhạc Hồng",            "https://i.ibb.co/Bd85vXd/pb-khung1-spotify-hong.png", 1],
-      ["Chụp Ghép Dễ Thương",             "https://i.ibb.co/rftzQtJ8/pb-khung1-photobooth-cute.png", 1],
-      ["Chụp Ghép Cổ Điển",               "https://i.ibb.co/chvrZsq6/pb-khung1-frame-classic-pb.png", 1],
-      ["Hello Kitty Ngọt Ngào",           "https://i.ibb.co/21DKfDpd/pb-khung1-hello-kitty-pastel-ngot-ngao.png", 1],
-      ["Khung Hello Kitty Hồng",          "https://i.ibb.co/212LnDY4/pb-khung1-hello-kitty-hong-pastel.png", 1],
-      ["Nơ Dịu Nhẹ Viền Ren",             "https://i.ibb.co/pvH98V12/pb-khung1-pastel-vien-ren.png", 1],
-      ["Hoa Xinh Dịu Nhẹ",                "https://i.ibb.co/V0JVKzCz/pb-khung1-hoa-pastel-vien-xanh-xinh.png", 1],
-      ["Nhện Đỏ",                         "https://i.ibb.co/DPDXpXDH/pb-khung1-spiderred.png", 1],
-      ["Không Gian Xanh",                 "https://i.ibb.co/PsM4mFBY/pb-khung1-khong-gian-xanh-pastel.png", 1],
-      ["Ngôi Sao Hồng",                   "https://i.ibb.co/JMjCMTq/pb-khung1-ngoi-sao-hong-pastel.png", 1],
-      ["Sò Hải Cẩu Dịu Nhẹ",              "https://i.ibb.co/QFPpT42Q/pb-khung1-pastel-so-hai-cau.png", 1],
-      ["Shin-Chan",                       "https://i.ibb.co/j9GqnqzG/pb-khung1-shin-chan.png", 1],
-      ["Hello Kitty & Sao",               "https://i.ibb.co/KpBH441P/pb-khung1-anh-hellokitty-v-sao.png", 1],
-      ["Sao Vàng Xanh",                   "https://i.ibb.co/twnZnRCK/pb-khung1-xanh-tay-sao-vang.png", 1],
-      ["Sinh Nhật Hello Kitty",           "https://i.ibb.co/Mx5cRQ41/pb-khung1-sinh-nhat-hello-kitty.png", 1],
-      ["Khung Thập Niên 2000 Silver Holo","https://i.ibb.co/wZbz4TGv/pb-khung1-y2k-silver-holo.png", 1],
-      ["Khung Denim Cá Tính",             "https://i.ibb.co/Hf2QXz3H/pb-khung1-denim-ripped.png", 1],
-      ["Khung Cuộn Phim Hoài Cổ",         "https://i.ibb.co/1f56bB2H/pb-khung1-film-nostalgia.png", 1]
+      ["Photobooth Locket Camera",        "https://locket-frames-vantruong.pages.dev/frames/pb-khung1-locket-camera.png", 1],
+      ["Trình Phát Nhạc PC",              "https://locket-frames-vantruong.pages.dev/frames/pb-khung1-spotify-PC.png", 1],
+      ["Trình Phát Nhạc Hồng",            "https://locket-frames-vantruong.pages.dev/frames/pb-khung1-spotify-hong.png", 1],
+      ["Chụp Ghép Dễ Thương",             "https://locket-frames-vantruong.pages.dev/frames/pb-khung1-photobooth-cute.png", 1],
+      ["Chụp Ghép Cổ Điển",               "https://locket-frames-vantruong.pages.dev/frames/pb-khung1-frame-classic-pb.png", 1],
+      ["Hello Kitty Ngọt Ngào",           "https://locket-frames-vantruong.pages.dev/frames/pb-khung1-hello-kitty-pastel-ngot-ngao.png", 1],
+      ["Khung Hello Kitty Hồng",          "https://locket-frames-vantruong.pages.dev/frames/pb-khung1-hello-kitty-hong-pastel.png", 1],
+      ["Nơ Dịu Nhẹ Viền Ren",             "https://locket-frames-vantruong.pages.dev/frames/pb-khung1-pastel-vien-ren.png", 1],
+      ["Hoa Xinh Dịu Nhẹ",                "https://locket-frames-vantruong.pages.dev/frames/pb-khung1-hoa-pastel-vien-xanh-xinh.png", 1],
+      ["Nhện Đỏ",                         "https://locket-frames-vantruong.pages.dev/frames/pb-khung1-spiderred.png", 1],
+      ["Không Gian Xanh",                 "https://locket-frames-vantruong.pages.dev/frames/pb-khung1-khong-gian-xanh-pastel.png", 1],
+      ["Ngôi Sao Hồng",                   "https://locket-frames-vantruong.pages.dev/frames/pb-khung1-ngoi-sao-hong-pastel.png", 1],
+      ["Sò Hải Cẩu Dịu Nhẹ",              "https://locket-frames-vantruong.pages.dev/frames/pb-khung1-pastel-so-hai-cau.png", 1],
+      ["Shin-Chan",                       "https://locket-frames-vantruong.pages.dev/frames/pb-khung1-shin-chan.png", 1],
+      ["Hello Kitty & Sao",               "https://locket-frames-vantruong.pages.dev/frames/pb-khung1-anh-hellokitty-v-sao.png", 1],
+      ["Sao Vàng Xanh",                   "https://locket-frames-vantruong.pages.dev/frames/pb-khung1-xanh-tay-sao-vang.png", 1],
+      ["Sinh Nhật Hello Kitty",           "https://locket-frames-vantruong.pages.dev/frames/pb-khung1-sinh-nhat-hello-kitty.png", 1],
+      ["Khung Thập Niên 2000 Silver Holo","https://locket-frames-vantruong.pages.dev/frames/pb-khung1-y2k-silver-holo.png", 1],
+      ["Khung Denim Cá Tính",             "https://locket-frames-vantruong.pages.dev/frames/pb-khung1-denim-ripped.png", 1],
+      ["Khung Cuộn Phim Hoài Cổ",         "https://locket-frames-vantruong.pages.dev/frames/pb-khung1-film-nostalgia.png", 1]
     ];
 
     var PB_COLORS = {
