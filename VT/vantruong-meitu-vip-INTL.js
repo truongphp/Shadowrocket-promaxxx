@@ -1,251 +1,379 @@
 /*
- * Meitu quốc tế — VIP patch v4 (Shadowrocket: http-response)
+ * Meitu quốc tế — VIP patch v6 (Shadowrocket: type=http-response)
  * Bundle com.meitu.mtxx — 12.26.5 (119736), iOS
  *
- * VÌ SAO v3 TRƯỢT (chứng cứ từ log 20/12/2026):
- *   Tài khoản đang trong GÓI DÙNG THỬ 8 NGÀY. Server trả:
- *     vip_type: 1  (bậc dùng thử)   old_vip_type: 4  (bậc thành viên đầy đủ)
- *     is_expire: 0  expire_days: -8  valid_time 19/12 18:02  invalid_time 27/12 15:59
- *     rights_comp.list[]: các tính năng AI đều  valid: 0  / vip_valid: 1
- *   -> App khoá tính năng bằng CHÍNH TỪNG PHẦN TỬ trong rights_comp.list[].valid,
- *      không phải bằng member_info.is_member. v3 chỉ ép is_member/expired_at
- *      nên app vẫn thấy valid: 0 -> vẫn khoá.
+ * VÌ SAO v5 TRƯỢT:
+ *   v5 đoán theo cấu trúc cũ (member_info + rights_comp.list[].valid) mà bản
+ *   12.26.5 không còn gửi. Bản chạy được ngoài cộng đồng (chxm1023/mtxx.js,
+ *   thấy qua zirawell/R-Store và Wizardp007/Scripts) không đoán trường nào cả:
+ *   nó THAY NGUYÊN KHỐI dữ liệu VIP cho 12 endpoint đã biết, trong đó:
+ *     - show_current : response.user.vip = {xiuxiu_vip:1, list:[{app_id:18,
+ *                      icon:.../svip.png, status:1}]}   (đổi icon khỏi _try.png)
+ *     - vip_show     : vip_type 101 (không phải 4), sub_type 3, is_expire 0,
+ *                      expire_days -66666 (âm = số ngày còn lại)
+ *     - new_sub_detail / vip_navigation / vip_info_by_group / info_by_entrance
+ *     - api.posters.meitu.com/center/user_rights(.json|_consume.json)
  *
- * v4 vá đúng các chỗ đó:
- *   1. vip_type / old_vip_type -> 4 (bậc đầy đủ), is_expire -> 0,
- *      expire_days -> 36500, valid_time/invalid_time -> 2100.
- *   2. rights_comp.list[i].valid -> 1 (mọi tính năng), svip_valid -> 1;
- *      rights_comp.benefits / detail nếu có cờ valid cũng ép 1.
- *   3. xx_vip.{is_expire, expire_days, in_valid_time}, vip_sign_info.{show_auto_renew,renew_status}=0
- *   4. Vẫn giữ nguyên phần v3: member_info, user.vip, watsons, cờ trial, cast kiểu gốc.
- *   5. Header x-vt-patch: vt-meitu-v4 (-nobody / -nonjson khi không vá được).
+ * v6 = logic cộng đồng, viết lại cho Shadowrocket, có 3 khác biệt:
+ *   1. MUTATE/GỘP thay vì ghi đè cả `data` -> giữ lại trường mới mà bản 12.26.5
+ *      có thêm, không làm app parse lỗi vì thiếu khoá.
+ *   2. Tắt auto-renew trong vip_sign_info (community không xoá -> app vẫn hiện
+ *      "sẽ thu 279.000₫ ngày 27/12").
+ *   3. Header x-vt-patch: vt-meitu-v6 (+ -nobody / -nonjson) để nhận biết script
+ *      đã chạy; và một fallback `walk` cho endpoint lạ.
  */
 
-const VIP_EXPIRE = 4102444800;  // 2100-01-01Z (giây)
-const FULL_TIER  = 4;           // bậc thành viên đầy đủ (old_vip_type trong log)
-const LONG_DAYS  = 36500;       // ~100 năm
-const PATCH_TAG  = "vt-meitu-v5";
-const COUNTER_VAL = 99999;      // bộ đếm lượt/tháng -> gần như vô hạn
+const PATCH_TAG   = "vt-meitu-v6";
+const VIP_TIME    = 4092599349;   // 2099-09-09 (community dùng đúng số này)
+const VIP_TIME_MS = "4092599349000";
+const DAYS_LEFT   = -66666;       // âm = số ngày còn lại
+const TIER        = 101;          // vip_type bậc cao (KHÔNG phải 4)
 
-const MARKERS = [
-  "is_member", "is_vip", "is_vip_member", "vip_status", "member_status",
-  "xiuxiu_vip", "whether_vip", "is_forever_vip",
-  "expired_at", "expire_time", "expire_at", "vip_expire_time",
-  "have_valid_contract", "active_sub_type", "sub_type",
-  "vip_level", "member_level", "has_permission", "isvip", "member_type",
-  "is_try", "is_trial", "try_status", "trial_status",
-  "vip_type", "old_vip_type", "is_expire", "rights_comp", "free_trial_info"
-];
+/* Tuỳ chọn: bật bằng cách điền URL, script sẽ gửi 1 request để bạn thấy nó chạy.
+   Ví dụ: "http://192.168.1.16:8080/probe/vt-meitu-v6"  (để trống = tắt) */
+const PROBE_URL = "";
+
+const SVIP_ICON = "https://account.meitu.com/static/image/svip.png";
+const VIP_ICON  = "https://xximg1.meitudata.com/6948531747980333892.png";
+
+/* ---------- payload cộng đồng, nguyên văn giá trị ---------- */
+
+function payloadVipShow() {
+  return {
+    id: "666666666666666666",
+    id_str: "666666666666666666",
+    valid_time: VIP_TIME,
+    uid: 1666666666,
+    sub_type: 3,
+    expire_days: DAYS_LEFT,
+    screen_name: "",
+    avatar_url: "",
+    in_valid_time: VIP_TIME,
+    gid: 1234567890,
+    s: 1,
+    vip_type: TIER,
+    platform: 2,
+    sub_name: "包年",
+    renew: 2,
+    is_valid_user: 1,
+    create_time: 1666666666,
+    sub_biz_type: 1,
+    is_expire: 0
+  };
+}
+
+function payloadVipBody() { // hbp_vip / xx_vip đầy đủ
+  return {
+    id: "666666666666666666",
+    id_str: "666666666666666666",
+    valid_time: VIP_TIME,
+    uid: 1666666666,
+    sub_type: 3,
+    sub_biz_type: 1,
+    avatar_url: "",
+    is_expire: 0,
+    expire_days: DAYS_LEFT,
+    gid: 1234567890,
+    vip_type: TIER,
+    platform: 2,
+    sub_name: "包年",
+    renew: 2,
+    s: 0,
+    is_valid_user: 1,
+    create_time: 1666666666,
+    screen_name: "",
+    in_valid_time: VIP_TIME
+  };
+}
+
+function payloadGroup() { // vip_info_by_group
+  return {
+    active_sub_type: 2,
+    account_type: 1,
+    sub_type_name: "续期",
+    active_sub_order_id: "666666666666666666",
+    trial_period_invalid_time: VIP_TIME_MS,
+    current_order_invalid_time: VIP_TIME_MS,
+    active_order_id: "666666666666666666",
+    limit_type: 0,
+    active_sub_type_name: "续期",
+    use_vip: true,
+    have_valid_contract: false,
+    derive_type_name: "普通会员",
+    derive_type: 1,
+    in_trial_period: true,
+    is_vip: true,
+    membership: { id: "7", display_name: "", level: 2, level_name: "高级会员" },
+    active_promotion_status_list: [2, 6],
+    sub_type: 3,
+    account_id: "1666666666",
+    invalid_time: VIP_TIME_MS,
+    valid_time: VIP_TIME_MS,
+    active_product_id: "0",
+    active_promotion_status: 2,
+    show_renew_flag: false
+  };
+}
+
+/* ---------- tiện ích ---------- */
+
+function merge(target, src) {
+  for (const k in src) target[k] = src[k];
+  return target;
+}
+
+function asObj(v) { return v && typeof v === "object" && !Array.isArray(v) ? v : {}; }
+
+/* ---------- các handler ---------- */
+
+function hShowCurrent(obj) {
+  const r = asObj(obj.response);
+  const u = asObj(r.user);
+  const vip = asObj(u.vip);
+  const list = Array.isArray(vip.list) ? vip.list : [];
+  let has18 = false;
+  for (const it of list) {
+    if (!it || typeof it !== "object") continue;
+    it.status = 1;
+    if (it.app_id === 18 || it.app_id === "18") { it.icon = SVIP_ICON; it.status = 1; has18 = true; }
+    if ("is_try" in it) it.is_try = 0;
+  }
+  if (!has18) list.push({ app_id: 18, icon: SVIP_ICON, status: 1 });
+  vip.xiuxiu_vip = 1;
+  vip.list = list;
+  u.vip = vip;
+  r.user = u;
+  obj.response = r;
+}
+
+function hPromptQuery(obj) {
+  obj.data = merge(asObj(obj.data), {
+    home_btn_prompt: "立即查看",
+    if_transfer: 0,
+    pay_interval: 3000,
+    beautify_prompt: "",
+    home_prompt: "会员有效期至2099/09/09",
+    svip_bubble_text: "粉钻SVIP：有效期至2099/09/09\n粉钻VIP：有效期至2099/09/99",
+    beautify_btn_prompt: "",
+    request_time: 1666666666666
+  });
+}
+
+function hVipShow(obj) {
+  // Body thật của vip_show (12.26.5) nằm ngay ở gốc, KHÔNG có vỏ `data`.
+  // Nếu là biến thể có vỏ `data` thì vá vào đó; còn lại vá thẳng gốc.
+  const root = (obj.data && typeof obj.data === "object" && !Array.isArray(obj.data)
+    && ("vip_type" in obj.data || "expire_days" in obj.data)) ? obj.data : obj;
+  merge(root, payloadVipShow());
+  // tắt lời nhắc tự động gia hạn (279.000₫ / 27-12) nếu bản này còn gửi
+  const s = asObj(root.vip_sign_info);
+  if (Object.keys(s).length) {
+    s.show_auto_renew = 0;
+    s.renew_status = 0;
+    s.do_pop_up = false;
+    s.sub_type = 3;
+    s.next_withhold_date = "2099-09-09";
+    s.next_withhold_amount = 0;
+    root.vip_sign_info = s;
+  }
+  // xx_vip / hbp_vip ở gốc (nếu có) cũng theo bậc mới
+  root.xx_vip = merge(asObj(root.xx_vip), payloadVipBody());
+  root.hbp_vip = merge(asObj(root.hbp_vip), payloadVipBody());
+  root.old_vip_type = 4;
+  root.sub_type = 3;
+  root.invalid_time = VIP_TIME;
+  // quyền lợi theo phần tử
+  const rc = asObj(root.rights_comp);
+  const arr = Array.isArray(rc.list) ? rc.list : [];
+  for (const it of arr) {
+    if (it && typeof it === "object") {
+      if ("valid" in it) it.valid = 1;
+      if ("vip_valid" in it) it.vip_valid = 1;
+      if ("svip_valid" in it) it.svip_valid = 1;
+    }
+  }
+  if (Object.keys(rc).length) root.rights_comp = rc;
+  for (const nk of ["vip_function_num", "new_material_num", "vip_power_num", "new_power_num", "welfare_center_num"]) {
+    if (nk in root) root[nk] = 999999;
+  }
+  const ft = asObj(root.free_trial_info);
+  if (Object.keys(ft).length) {
+    if ("type" in ft) ft.type = 0;
+    if ("free_days" in ft) ft.free_days = 0;
+    root.free_trial_info = ft;
+  }
+}
+
+function hUserShow(obj) {
+  const d = asObj(obj.data);
+  d.vip_type = TIER;
+  d.vip_icon = VIP_ICON;
+  d.follower_count = 999000;
+  d.fan_count = 999000;
+  d.be_like_count = 999000;
+  obj.data = d;
+}
+
+function hNewSubDetail(obj) {
+  const d = asObj(obj.data);
+  if (!Object.keys(d).length && ("vip_type" in obj || "expire_days" in obj)) {
+    return hVipShow(obj); // biến thể không vỏ data
+  }
+  delete d.materials;
+  delete d.prices;
+  delete d.new_version_rotograms;
+  d.vip_sign_info = {
+    sub_type: 3,
+    renew_status: 1,
+    show_auto_renew: 1,
+    next_withhold_amount: 16800,
+    withhold_currency_symbol: "¥",
+    next_withhold_date: "2099-09-09",
+    pay_channel: "苹果支付",
+    do_pop_up: false
+  };
+  d.vip_power_num = 999999;
+  d.new_power_num = 999999;
+  d.welfare_center_num = 999999;
+  d.exchange_vip = 0;
+  d.platform = 2;
+  d.renew = 1;
+  d.is_new_vipsub = 0;
+  d.s = 1;
+  d.expire_days = DAYS_LEFT;
+  d.sub_type = 3;
+  d.old_vip_type = 4;
+  d.valid_time = VIP_TIME;
+  d.invalid_time = VIP_TIME;
+  d.is_expire = 0;
+  d.rights_page_vip_btn_title = "立即解锁";
+  d.rights_page_svip_btn_title = "立即解锁";
+  d.hbp_vip = merge(asObj(d.hbp_vip), {
+    sub_type: 3, valid_time: VIP_TIME, renew: 1, expire_days: DAYS_LEFT,
+    is_expire: 0, in_valid_time: VIP_TIME, s: 0
+  });
+  d.sub_biz_type = 1;
+  d.vip_type = TIER;
+  d.xx_vip = merge(asObj(d.xx_vip), {
+    sub_type: 3, valid_time: VIP_TIME, renew: 1, expire_days: DAYS_LEFT,
+    is_expire: 0, in_valid_time: VIP_TIME, s: 0
+  });
+  obj.data = d;
+}
+
+function hVipNavigation(obj) {
+  const d = asObj(obj.data);
+  delete d.rights;
+  delete d.navigation_card_list;
+  delete d.config_list;
+  delete d.pendant;
+  d.vip_type = TIER;
+  d.display_vip_time = 1;
+  d.display_vip_type = 2;
+  d.hbp_vip = merge(asObj(d.hbp_vip), payloadVipBody());
+  d.xx_vip = merge(asObj(d.xx_vip), payloadVipBody());
+  obj.data = d;
+}
+
+function hVipGroup(obj) {
+  obj.data = merge(asObj(obj.data), payloadGroup());
+}
+
+function hCenterUserInfo(obj) {
+  const d = asObj(obj.data);
+  d.vip_end_time = VIP_TIME;
+  d.is_vip = true;
+  obj.data = d;
+}
+
+function hInfoByEntrance(obj) {
+  const d = asObj(obj.data);
+  d.vip_info = merge(asObj(d.vip_info), payloadGroup());
+  d.account_type = 1;
+  d.account_id = "1666666666";
+  d.rights_info = [{
+    show_tips: "抠图剩余张数：9999999 张 >",
+    commodity_unit: "2",
+    link_words: "9999999 张 >",
+    commodity_id: "shejishi.cutout",
+    commodity_count: 9999999
+  }];
+  obj.data = d;
+}
+
+function hHome(obj) {
+  const d = asObj(obj.data);
+  delete d.banner;
+  obj.data = d;
+}
+
+function hRights(obj) {
+  obj.data = merge(asObj(obj.data), { cutout: { num_left: 9999999 } });
+}
+
+function hRightsConsume(obj) {
+  obj.data = merge(asObj(obj.data), { consume_result: true });
+}
+
+/* ---------- fallback cho endpoint lạ (giữ từ v5, đã thu gọn) ---------- */
 
 const FILL = {
-  is_member: 1, is_member_vip: 1, member_status: 1, member_type: 1,
-  is_valid: 1, valid: 1,
-  is_vip: 1, isvip: 1, is_vip_member: 1, vip_status: 1, whether_vip: 1, xiuxiu_vip: 1,
-  vip_level: 1, member_level: 1, vip_type: FULL_TIER, old_vip_type: FULL_TIER,
-  is_forever: 1, is_forever_vip: 1, is_paid: 1,
-  is_try: 0, is_trial: 0, is_in_trial: 0, in_trial: 0,
-  try_status: 0, trial_status: 0, used_trial: 0, trial_used: 0, is_trial_user: 0,
-  active_sub_type: 2, sub_type: 2, status: 1,
-  is_expire: 0, expire_days: LONG_DAYS,
-  valid_time: Math.floor(Date.now() / 1000), invalid_time: VIP_EXPIRE,
-  expired_at: VIP_EXPIRE, expire_at: VIP_EXPIRE, expire_time: VIP_EXPIRE,
-  vip_expire_time: VIP_EXPIRE, expired_time: VIP_EXPIRE, vip_expired_at: VIP_EXPIRE,
-  member_expired_at: VIP_EXPIRE, try_expired_at: VIP_EXPIRE, trial_expired_at: VIP_EXPIRE,
-  trial_end_time: VIP_EXPIRE, end_time: VIP_EXPIRE, valid_until: VIP_EXPIRE,
-  left_time: 0,
-  is_auto_renew: 0, auto_renew: 0,
-  has_permission: true, permission: true, can_use: true, allow: true, usable: true,
-  has_valid_contract: true, has_vip: true, pay_status: 1, rights: 1, rights_level: 1
+  is_member: 1, is_vip: 1, isvip: 1, is_vip_member: 1, vip_status: 1, xiuxiu_vip: 1,
+  vip_type: TIER, is_expire: 0, expire_days: DAYS_LEFT, is_try: 0, is_trial: 0,
+  expired_at: VIP_TIME, invalid_time: VIP_TIME, in_valid_time: VIP_TIME, status: 1
 };
 
-function cast(orig, val) {
-  if (typeof orig === "string") return typeof val === "boolean" ? (val ? "1" : "0") : String(val);
-  if (typeof orig === "boolean") return !!val;
-  return val;
-}
-
-function isMemberish(o) {
-  if (!o || typeof o !== "object" || Array.isArray(o)) return false;
-  for (let i = 0; i < MARKERS.length; i++) {
-    if (Object.prototype.hasOwnProperty.call(o, MARKERS[i])) return true;
-  }
-  return false;
-}
-
-function fill(o) {
-  for (const k in FILL) {
-    if (Object.prototype.hasOwnProperty.call(o, k)) {
-      const cur = o[k];
-      if (cur && typeof cur === "object") continue;
-      o[k] = cast(cur, FILL[k]);
-    }
-  }
-}
-
-function forceMember(o) {
-  o.is_member = cast(o.is_member, 1);
-  o.expired_at = cast(o.expired_at, VIP_EXPIRE);
-  if ("is_try" in o) o.is_try = cast(o.is_try, 0);
-  if ("is_trial" in o) o.is_trial = cast(o.is_trial, 0);
-  if ("try_status" in o) o.try_status = cast(o.try_status, 0);
-}
-
-function patchVipNode(vip) {
-  if (!vip || typeof vip !== "object") return;
-  vip.xiuxiu_vip = cast(vip.xiuxiu_vip, 1);
-  vip.is_vip = cast(vip.is_vip, 1);
-  vip.vip_level = cast(vip.vip_level, 1);
-  vip.is_forever = cast(vip.is_forever, 1);
-  vip.expired_at = cast(vip.expired_at, VIP_EXPIRE);
-  vip.expire_time = cast(vip.expire_time, VIP_EXPIRE);
-  if (!Array.isArray(vip.list)) vip.list = [];
-  let has18 = false, has10 = false;
-  for (const it of vip.list) {
-    if (!it || typeof it !== "object") continue;
-    it.status = cast(it.status, 1);
-    it.is_valid = cast(it.is_valid, 1);
-    it.is_try = cast(it.is_try, 0);
-    it.expired_at = cast(it.expired_at, VIP_EXPIRE);
-    it.expire_time = cast(it.expire_time, VIP_EXPIRE);
-    if (it.app_id === 18 || it.app_id === "18") has18 = true;
-    if (it.app_id === 10 || it.app_id === "10") has10 = true;
-  }
-  if (!has18) vip.list.push({ app_id: 18, status: 1, is_valid: 1, is_try: 0, expired_at: VIP_EXPIRE, expire_time: VIP_EXPIRE });
-  if (!has10) vip.list.push({ app_id: 10, status: 1, is_valid: 1, is_try: 0, expired_at: VIP_EXPIRE, expire_time: VIP_EXPIRE });
-}
-
-/* ---- khối quyền lợi: chỗ app thật sự khoá tính năng ---- */
-/* ---- bộ đếm lượt / vật liệu / quyền lợi dạng số ---- */
-function patchCounters(o) {
-  if (!o || typeof o !== "object") return;
-  const K = [
-    "vip_function_num", "new_material_num", "vip_power_num", "new_power_num",
-    "welfare_center_num", "material_num", "power_num", "function_num",
-    "vip_rights_num", "rights_num", "remain_num", "left_num", "use_num",
-    "free_num", "free_count", "remain_count", "left_count", "quota", "left_quota"
-  ];
-  for (let i = 0; i < K.length; i++) {
-    const k = K[i];
-    if (Object.prototype.hasOwnProperty.call(o, k)) {
-      const cur = o[k];
-      if (cur && typeof cur === "object") continue;
-      o[k] = cast(cur, COUNTER_VAL);
-    }
-  }
-}
-
-function patchRightsComp(rc) {
-  if (!rc || typeof rc !== "object") return;
-  const lists = [];
-  if (Array.isArray(rc.list)) lists.push(rc.list);
-  if (Array.isArray(rc.benefits)) lists.push(rc.benefits);
-  if (Array.isArray(rc.rights_comp)) lists.push(rc.rights_comp);
-  for (const arr of lists) {
-    for (const it of arr) {
-      if (!it || typeof it !== "object") continue;
-      if ("valid" in it) it.valid = cast(it.valid, 1);
-      if ("vip_valid" in it) it.vip_valid = cast(it.vip_valid, 1);
-      if ("svip_valid" in it) it.svip_valid = cast(it.svip_valid, 1);
-      if ("is_valid" in it) it.is_valid = cast(it.is_valid, 1);
-      if ("is_try" in it) it.is_try = cast(it.is_try, 0);
-      if ("locked" in it) it.locked = cast(it.locked, false);
-      if ("can_use" in it) it.can_use = cast(it.can_use, true);
-    }
-  }
-  if ("valid" in rc) rc.valid = cast(rc.valid, 1);
-}
-
-/* ---- body kiểu vip_show / vip_info ---- */
-function patchVipShow(d) {
-  // bậc VIP
-  if ("vip_type" in d) d.vip_type = cast(d.vip_type, FULL_TIER);
-  if ("old_vip_type" in d) d.old_vip_type = cast(d.old_vip_type, FULL_TIER);
-  if ("is_expire" in d) d.is_expire = cast(d.is_expire, 0);
-  if ("expire_days" in d) d.expire_days = cast(d.expire_days, LONG_DAYS);
-  if ("valid_time" in d) d.valid_time = cast(d.valid_time, Math.floor(Date.now() / 1000));
-  if ("invalid_time" in d) d.invalid_time = cast(d.invalid_time, VIP_EXPIRE);
-  if ("renew" in d) d.renew = cast(d.renew, 0);
-  if ("platform" in d) d.platform = d.platform; // không đụng
-
-  // xx_vip: bản sao BẮT BUỘC đồng bộ với top level.
-  // Cẩn thận tên lệch: top dùng invalid_time, xx_vip dùng in_valid_time.
-  if (d.xx_vip && typeof d.xx_vip === "object") {
-    const x = d.xx_vip;
-    if ("is_expire" in x) x.is_expire = cast(x.is_expire, 0);
-    if ("expire_days" in x) x.expire_days = cast(x.expire_days, LONG_DAYS);
-    if ("sub_type" in x) x.sub_type = cast(x.sub_type, d.sub_type === undefined ? 2 : d.sub_type);
-    if ("renew" in x) x.renew = cast(x.renew, 0);
-    if ("valid_time" in x) x.valid_time = cast(x.valid_time, Math.floor(Date.now() / 1000));
-    if ("in_valid_time" in x) x.in_valid_time = cast(x.in_valid_time, VIP_EXPIRE);
-    if ("invalid_time" in x) x.invalid_time = cast(x.invalid_time, VIP_EXPIRE);
-    if ("s" in x) x.s = cast(x.s, 0);
-  }
-
-  // bộ đếm lượt (app hiện "còn 0 lượt" khi các số này = 0)
-  patchCounters(d);
-  if (d.hbp_vip && typeof d.hbp_vip === "object") {
-    if ("is_new_vipsub" in d.hbp_vip) d.hbp_vip.is_new_vipsub = d.hbp_vip.is_new_vipsub;
-  }
-
-  // tự động gia hạn / Apple Pay: tắt để app không hiện "hết hạn"
-  if (d.vip_sign_info && typeof d.vip_sign_info === "object") {
-    const s = d.vip_sign_info;
-    if ("show_auto_renew" in s) s.show_auto_renew = cast(s.show_auto_renew, 0);
-    if ("renew_status" in s) s.renew_status = cast(s.renew_status, 0);
-    if ("do_pop_up" in s) s.do_pop_up = cast(s.do_pop_up, false);
-    if ("sub_type" in s) s.sub_type = cast(s.sub_type, 2);
-    // xoá thông báo "sẽ thu 279.000₫ ngày 27/12"
-    if ("next_withhold_date" in s) s.next_withhold_date = cast(s.next_withhold_date, "");
-    if ("next_withhold_amount" in s) s.next_withhold_amount = cast(s.next_withhold_amount, 0);
-  }
-
-  // khối dùng thử: ẩn lời mời dùng thử (type 0 = không có trial đang chờ)
-  if (d.free_trial_info && typeof d.free_trial_info === "object") {
-    const f = d.free_trial_info;
-    if ("type" in f) f.type = cast(f.type, 0);
-    if ("free_days" in f) f.free_days = cast(f.free_days, 0);
-  }
-
-  // quyền lợi
-  if (d.rights_comp) patchRightsComp(d.rights_comp);
-  patchCounters(d);
-
-  // nút bấm / cờ hiển thị
-  for (const k of Object.keys(d)) {
-    if (typeof d[k] === "boolean" && /^(is_|has_|show_|can_)/.test(k) && k !== "query_from_store") {
-      // không ép mù; chỉ ép nhóm cờ VIP/trial đã biết
-      if (/vip|member|trial|try|expire|valid/i.test(k)) d[k] = cast(d[k], true);
-    }
-  }
-  if (typeof d.is_new_rights_ui === "number") d.is_new_rights_ui = 1;
-}
-
 function walk(node, depth) {
-  if (depth > 14 || !node || typeof node !== "object") return;
-  if (Array.isArray(node)) {
-    for (let i = 0; i < node.length; i++) walk(node[i], depth + 1);
-    return;
+  if (depth > 12 || !node || typeof node !== "object") return;
+  if (Array.isArray(node)) { for (const it of node) walk(it, depth + 1); return; }
+  for (const k in FILL) {
+    if (Object.prototype.hasOwnProperty.call(node, k) && !(node[k] && typeof node[k] === "object")) {
+      node[k] = typeof node[k] === "string" ? String(FILL[k]) : FILL[k];
+    }
   }
-  if (isMemberish(node)) fill(node);
+  const rc = node.rights_comp;
+  if (rc && typeof rc === "object") {
+    const arrays = [rc.list, rc.benefits, rc.rights_comp].filter(Array.isArray);
+    for (const arr of arrays) for (const it of arr) {
+      if (it && typeof it === "object" && "valid" in it) it.valid = 1;
+    }
+  }
   for (const k in node) {
     const v = node[k];
-    if (k === "vip" && v && typeof v === "object" && !Array.isArray(v)) patchVipNode(v);
-    if (k === "member_info" && v && typeof v === "object") forceMember(v);
-    if (k === "watsons_member_info" && v && typeof v === "object") forceMember(v);
-    if (k === "rights_comp" && v && typeof v === "object") patchRightsComp(v);
     if (v && typeof v === "object") walk(v, depth + 1);
   }
 }
+
+/* ---------- bảng định tuyến ---------- */
+
+const ROUTES = [
+  ["/users/show_current.json", hShowCurrent],
+  ["/vip/prompt/query.json", hPromptQuery],
+  ["/vip/vip_show.json", hVipShow],
+  ["/vip/new_sub_detail.json", hNewSubDetail],
+  ["/vip/vip_navigation.json", hVipNavigation],
+  ["/user/vip_info_by_group.json", hVipGroup],
+  ["/center/user_info.json", hCenterUserInfo],
+  ["/user/info_by_entrance.json", hInfoByEntrance],
+  ["/home/home.json", hHome],
+  ["/center/user_rights_consume.json", hRightsConsume],
+  ["/center/user_rights.json", hRights],
+  ["/user/show.json", hUserShow]
+];
+
+/* ---------- main ---------- */
 
 (function main() {
   const srcHeaders = ($response && $response.headers) || {};
   const headers = {};
   for (const k in srcHeaders) headers[k] = srcHeaders[k];
 
+  const url = ($request && $request.url) || "";
+
   const body = $response && $response.body;
   if (!body || typeof body !== "string") {
     headers["x-vt-patch"] = PATCH_TAG + "-nobody";
-    return $done({ headers: headers });
+    return finish(headers, null);
   }
 
   let obj;
@@ -253,25 +381,18 @@ function walk(node, depth) {
     obj = JSON.parse(body);
   } catch (e) {
     headers["x-vt-patch"] = PATCH_TAG + "-nonjson";
-    return $done({ headers: headers });
+    return finish(headers, null);
   }
 
+  let hit = "generic";
   if (obj && typeof obj === "object") {
-    walk(obj, 0);
-
-    // show_current
-    if (obj.response && typeof obj.response === "object") {
-      const r = obj.response;
-      if (r.member_info && typeof r.member_info === "object") forceMember(r.member_info);
-      if (r.watsons_member_info && typeof r.watsons_member_info === "object") forceMember(r.watsons_member_info);
-      if (r.user && r.user.vip && typeof r.user.vip === "object") patchVipNode(r.user.vip);
-      if (r.user && typeof r.user === "object" && isMemberish(r.user)) fill(r.user);
+    let matched = false;
+    for (const [needle, fn] of ROUTES) {
+      if (url.indexOf(needle) !== -1) { fn(obj); matched = true; hit = needle; break; }
     }
+    if (!matched) walk(obj, 0);
 
-    // vip_show / vip_info (body phẳng có data hoặc không)
-    if (obj.data && typeof obj.data === "object" && !Array.isArray(obj.data)) patchVipShow(obj.data);
-    if (typeof obj.vip_type !== "undefined" || typeof obj.rights_comp !== "undefined") patchVipShow(obj);
-
+    // gỡ mã lỗi để app không hiện thông báo
     if (obj.meta && typeof obj.meta === "object" && typeof obj.meta.code === "number") {
       obj.meta.code = 0;
       if (obj.meta.msg === undefined) obj.meta.msg = "";
@@ -282,13 +403,22 @@ function walk(node, depth) {
     if (typeof obj.success === "boolean") obj.success = true;
   }
 
-  const out = JSON.stringify(obj);
-
   for (const k in headers) {
     const lk = k.toLowerCase();
     if (lk === "content-length" || lk === "content-encoding") delete headers[k];
   }
   headers["x-vt-patch"] = PATCH_TAG;
-
-  $done({ headers: headers, body: out });
+  finish(headers, JSON.stringify(obj));
 })();
+
+function finish(headers, body) {
+  if (PROBE_URL) {
+    try {
+      if (typeof $httpClient !== "undefined" && $httpClient.get) {
+        $httpClient.get({ url: PROBE_URL }, function () {});
+      }
+    } catch (e) { /* probe không được làm hỏng luồng chính */ }
+  }
+  if (body === null) return $done({ headers: headers });
+  return $done({ headers: headers, body: body });
+}
