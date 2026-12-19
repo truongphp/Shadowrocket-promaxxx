@@ -8,7 +8,7 @@
 
 var DEBUG = true;
 var FREE  = "Spotify Free";
-var PREM  = "Premium By Văn Trường";   // muốn ngắn hơn: đổi thành "Premium"
+var PREM  = "Văn Trường Premium";   // muốn ngắn hơn: đổi thành "Premium"
 
 /* ---------------------------------- bytes ---------------------------------- */
 
