@@ -10,6 +10,13 @@ var DEBUG = true;
 var FREE  = "Spotify Free";
 var PREM  = "Spotify Premium";   // muốn ngắn hơn: đổi thành "Premium"
 
+/* Màu chip "Gói của bạn": server trả hex "#xxxxxx" trong body.
+   Free -> xám (#B3B3B3...), Premium -> xanh (#1ED760).
+   DOI_GREEN = true  : ép luôn về xanh
+   DOI_GREEN = false : để nguyên màu server trả (free = xám) */
+var DOI_GREEN = true;
+var GREEN     = "#1ED760";
+
 /* ---------------------------------- bytes ---------------------------------- */
 
 function u8(v) {
@@ -112,14 +119,14 @@ function parseMsg(buf) {
     if (wire === 0) {
       var vs = p;
       do { if (p >= n) return null; b = buf[p++]; } while (b & 0x80);
-      out.push({ tag: tagBytes, wire: 0, val: buf.slice(vs, p) });
+      out.push({ field: field, tag: tagBytes, wire: 0, val: buf.slice(vs, p) });
     } else if (wire === 1) {
       if (p + 8 > n) return null;
-      out.push({ tag: tagBytes, wire: 1, val: buf.slice(p, p + 8) });
+      out.push({ field: field, tag: tagBytes, wire: 1, val: buf.slice(p, p + 8) });
       p += 8;
     } else if (wire === 5) {
       if (p + 4 > n) return null;
-      out.push({ tag: tagBytes, wire: 5, val: buf.slice(p, p + 4) });
+      out.push({ field: field, tag: tagBytes, wire: 5, val: buf.slice(p, p + 4) });
       p += 4;
     } else if (wire === 2) {
       var len = 0; shift = 0;
@@ -131,7 +138,7 @@ function parseMsg(buf) {
         if (shift > 35) return null;
       } while (b & 0x80);
       if (len < 0 || p + len > n) return null;
-      out.push({ tag: tagBytes, wire: 2, val: buf.slice(p, p + len) });
+      out.push({ field: field, tag: tagBytes, wire: 2, val: buf.slice(p, p + len) });
       p += len;
     } else {
       return null; // group / không hợp lệ -> bỏ, không sửa
@@ -160,11 +167,23 @@ function encode(fields) {
 
 /* ------------------------------- lõi sửa chữ ------------------------------- */
 
-var FREE_B = bytesOf(FREE);
-var PREM_B = bytesOf(PREM);
+var FREE_B  = bytesOf(FREE);
+var PREM_B  = bytesOf(PREM);
+var GREEN_B = bytesOf(GREEN);
+
+/* chuỗi màu dạng "#RRGGBB" (đúng 7 byte) */
+function isHexColor(b) {
+  if (b.length !== 7 || b[0] !== 0x23) return false;
+  for (var i = 1; i < 7; i++) {
+    var c = b[i] | 32;
+    if (!((c >= 0x30 && c <= 0x39) || (c >= 0x61 && c <= 0x66))) return false;
+  }
+  return true;
+}
 
 /* trả về mảng byte mới nếu có sửa, null nếu không đụng gì */
-function fix(buf, depth) {
+function fix(buf, depth, fno) {
+  if (DOI_GREEN && (fno === 4 || fno === undefined) && isHexColor(buf)) return GREEN_B;
   if (eq(buf, FREE_B)) return PREM_B;
 
   if (isText(buf) && contains(buf, FREE_B)) {
@@ -181,7 +200,7 @@ function fix(buf, depth) {
   for (var i = 0; i < fields.length; i++) {
     var f = fields[i];
     if (f.wire !== 2 || f.val.length === 0) continue;
-    var sub = fix(f.val, depth + 1);
+    var sub = fix(f.val, depth + 1, f.field);
     if (sub) { f.val = sub; changed = true; }
   }
   return changed ? encode(fields) : null;
