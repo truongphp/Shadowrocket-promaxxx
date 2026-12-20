@@ -23,7 +23,7 @@
  *      đã chạy; và một fallback `walk` cho endpoint lạ.
  */
 
-const PATCH_TAG   = "vt-meitu-v6";
+const PATCH_TAG   = "vt-meitu-v7";
 const VIP_TIME    = 4092599349;   // 2099-09-09 (community dùng đúng số này)
 const VIP_TIME_MS = "4092599349000";
 const DAYS_LEFT   = -66666;       // âm = số ngày còn lại
@@ -31,7 +31,7 @@ const TIER        = 101;          // vip_type bậc cao (KHÔNG phải 4)
 
 /* Tuỳ chọn: bật bằng cách điền URL, script sẽ gửi 1 request để bạn thấy nó chạy.
    Ví dụ: "http://192.168.1.16:8080/probe/vt-meitu-v6"  (để trống = tắt) */
-const PROBE_URL = "";
+const PROBE_URL = "http://192.168.1.16:8080/probe/vt-meitu-v7";
 
 const SVIP_ICON = "https://account.meitu.com/static/image/svip.png";
 const VIP_ICON  = "https://xximg1.meitudata.com/6948531747980333892.png";
@@ -196,12 +196,11 @@ function hVipShow(obj) {
   for (const nk of ["vip_function_num", "new_material_num", "vip_power_num", "new_power_num", "welfare_center_num"]) {
     if (nk in root) root[nk] = 999999;
   }
-  const ft = asObj(root.free_trial_info);
-  if (Object.keys(ft).length) {
-    if ("type" in ft) ft.type = 0;
-    if ("free_days" in ft) ft.free_days = 0;
-    root.free_trial_info = ft;
-  }
+  // Mốc 21/12: gói dùng thử đã đếm xong ("hết hạn sau 0 ngày").
+  // free_trial_info PHẢI luôn được đè (kể cả khi server bỏ trống) để app thoát nhánh is_try.
+  root.free_trial_info = { type: 0, free_days: 0, status: 0 };
+  if ("is_try" in root) root.is_try = 0;
+  root.is_valid_user = 1;
 }
 
 function hUserShow(obj) {
@@ -373,7 +372,7 @@ const ROUTES = [
   const body = $response && $response.body;
   if (!body || typeof body !== "string") {
     headers["x-vt-patch"] = PATCH_TAG + "-nobody";
-    return finish(headers, null);
+    return finish(headers, null, "nobody");
   }
 
   let obj;
@@ -381,7 +380,7 @@ const ROUTES = [
     obj = JSON.parse(body);
   } catch (e) {
     headers["x-vt-patch"] = PATCH_TAG + "-nonjson";
-    return finish(headers, null);
+    return finish(headers, null, "nonjson");
   }
 
   let hit = "generic";
@@ -408,14 +407,16 @@ const ROUTES = [
     if (lk === "content-length" || lk === "content-encoding") delete headers[k];
   }
   headers["x-vt-patch"] = PATCH_TAG;
-  finish(headers, JSON.stringify(obj));
+  finish(headers, JSON.stringify(obj), hit);
 })();
 
-function finish(headers, body) {
+function finish(headers, body, route) {
   if (PROBE_URL) {
     try {
       if (typeof $httpClient !== "undefined" && $httpClient.get) {
-        $httpClient.get({ url: PROBE_URL }, function () {});
+        const tag = (route ? route : (headers["x-vt-patch"] || "unknown"));
+        const u = ($request && $request.url) ? encodeURIComponent($request.url).slice(0, 180) : "";
+        $httpClient.get({ url: PROBE_URL + "?tag=" + encodeURIComponent(tag) + "&u=" + u }, function () {});
       }
     } catch (e) { /* probe không được làm hỏng luồng chính */ }
   }
