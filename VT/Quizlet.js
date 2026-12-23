@@ -1,160 +1,120 @@
 /*
- * quizlet_vip_fix.js - Shadowrocket Script (Quizlet Plus via Superwall)
- * Mẫu: wink_vip_fix.js / Locket "gold". Va RESPONSE, khong dung request body.
- * Endpoint:
- *  1. subscriptions-api.superwall.com - users/_ID_/entitlements : inject entitlement Plus
- *  2. api.quizlet.com/3.11/users/feature-eligibility            : feature eligible/unlocked
- *  3. api.quizlet.com/3.11/users/locked-status                  : unlocked
- *  4. api.quizlet.com/3.11/entitlements/v2/_ : active, expires xa
- * Host MITM: subscriptions-api.superwall.com, api.quizlet.com
+ * quizlet_vip_fix.js v2 (23/12/2026)
+ * Quizlet Plus via Superwall — bản mạnh.
+ * Log thật xác nhận: server Quizlet đã trả canUseFeature:true / plus_unlimited.
+ * App vẫn khóa vì Superwall SDK tự render paywall client-side.
+ * Chiến lược:
+ *  1) Siết entitlements Superwall: mọi entitlement → plus_unlimited, isActive, expires xa.
+ *  2) feature-eligibility / locked-status: đảo mọi flag khóa.
+ *  3) entitlements/v2 (api.quizlet.com): ép canUseFeature:true, tier plus_unlimited, xoá metering.
+ *  4) Paywall HTML/preview Superwall: trả body rỗng → SDK không render paywall.
  */
+const VIP_ID = 'plus_unlimited';
+const FAR_MS = 4102444800000; // 2100-01-01
 
-const PRODUCT_ID = 'com.quizlet.quizlet.plus.autorenewing.1year.trial7day';
-const ENTITLEMENT_ID = 'quizlet_plus'; // Superwall thường dùng identifier trùng "plus"; đặt cả 2 biến thể
-const EXPIRES = 4102444800; // 2100-01-01 UTC
+function farIso() { return new Date(FAR_MS).toISOString(); }
 
-function keepAlive() { setTimeout(() => {}, 100); }
-
-function rewrite($done, patcher) {
-  $done({ body: patcher() });
+function fakeEntitlement(productId) {
+  return {
+    store: 'APP_STORE', type: 'SERVICE_LEVEL',
+    identifier: VIP_ID, productIds: productId ? [productId] : [],
+    isActive: true, willRenew: true, isLifetime: false,
+    expiresAt: Math.floor(FAR_MS / 1000), expires_date: FAR_MS,
+    purchaseDate: Date.now() - 86400000,
+  };
 }
 
-// ---------- 1) Superwall entitlements ----------
-// Cấu trúc phổ biến: { response: { entitlements: { id: { id, product_identifier, starts_at, expires_at, ... } } }, request_at, ... }
-// Hoặc: { entitlements: [...] }. Xử lý cả 2 biến thể.
-function patchEntitlements(bodyText) {
-  let j;
-  try { j = JSON.parse(bodyText); } catch (e) { return bodyText; }
-
-  function makeEnt(pid) {
-    const now = Math.floor(Date.now() / 1000);
-    return {
-      id: pid,
-      product_identifier: PRODUCT_ID,
-      starts_at: now - 86400,
-      expires_at: EXPIRES,
-      active: true,
-      is_sandbox: false,
-      period_type: 'normal',
-      store: 'app_store',
-      refunded_at: null,
-      will_renew: true,
-      latest_purchase_at: now - 3600,
-      first_purchase_at: now - 86400,
-      unsubscribe_detected_at: null,
-    };
-  }
-
-  function inject(obj) {
-    if (!obj || typeof obj !== 'object') return;
-    if (Array.isArray(obj.entitlements)) {
-      const exists = obj.entitlements.find(e => e && e.product_identifier === PRODUCT_ID);
-      if (!exists) obj.entitlements.push(makeEnt(ENTITLEMENT_ID));
-      obj.entitlements.forEach(e => { if (e) { e.active = true; e.expires_at = EXPIRES; } });
-    } else if (obj.entitlements && typeof obj.entitlements === 'object') {
-      const map = obj.entitlements;
-      if (map[PRODUCT_ID]) {
-        Object.assign(map[PRODUCT_ID], makeEnt(PRODUCT_ID));
-      } else {
-        map[ENTITLEMENT_ID] = makeEnt(ENTITLEMENT_ID);
-      }
-      Object.values(map).forEach(e => { if (e && typeof e === 'object') { e.active = true; e.expires_at = e.expires_at ?? EXPIRES; } });
+function deepUnlock(obj, depth) {
+  if (!obj || typeof obj !== 'object' || depth > 12) return obj;
+  if (Array.isArray(obj)) { obj.forEach(v => deepUnlock(v, depth + 1)); return obj; }
+  for (const k of Object.keys(obj)) {
+    const lk = k.toLowerCase();
+    const v = obj[k];
+    if (lk === 'canusefeature' || lk === 'unlocked' || lk === 'eligible' ||
+        lk === 'isactive' || lk === 'willrenew' || lk === 'enabled' ||
+        lk === 'iseligible' || lk === 'isunlocked') obj[k] = true;
+    if (lk === 'locked' || lk === 'paywalled' || lk === 'islocked' ||
+        lk === 'ispaywalled' || lk === 'ineligible') obj[k] = false;
+    if (lk === 'meteringmeta' || lk === 'overrideReason') obj[k] = null;
+    if (lk === 'producttiertype') obj[k] = VIP_ID;
+    if (lk === 'identifier' && typeof v === 'string' && v.indexOf('plus') !== -1) obj[k] = VIP_ID;
+    if ((lk === 'expiresat' || lk === 'expirationdate' || lk === 'expires_date')) {
+      obj[k] = (typeof v === 'string' && v.indexOf('T') !== -1) ? farIso() : Math.floor(FAR_MS / 1000);
     }
-    if (obj.response) inject(obj.response);
+    if (v && typeof v === 'object') deepUnlock(v, depth + 1);
   }
+  return obj;
+}
 
-  inject(j);
+function patchEntitlementsBody(body) {
+  let j;
+  try { j = JSON.parse(body); } catch (e) { return body; }
+  // Superwall: { entitlements: [...] } hoặc { subscription: { entitlements: {...} } } — xử lý cả hai
+  if (Array.isArray(j.entitlements)) {
+    j.entitlements = [fakeEntitlement('com.quizlet.quizlet.plus.autorenewable.1year')];
+  } else if (j.entitlements && typeof j.entitlements === 'object') {
+    Object.keys(j.entitlements).forEach(k => { j.entitlements[k] = fakeEntitlement(k); });
+  }
+  if (j.subscription) {
+    if (j.subscription.entitlements) {
+      Object.keys(j.subscription.entitlements).forEach(k => {
+        j.subscription.entitlements[k] = Object.assign({}, j.subscription.entitlements[k], fakeEntitlement(k));
+      });
+    }
+    j.subscription.isActive = true;
+    j.subscription.willRenew = true;
+    if ('expiresAt' in j.subscription || 'expirationDate' in j.subscription) j.subscription.expiresAt = Math.floor(FAR_MS / 1000);
+    if (j.subscription.subscriptions) j.subscription.subscriptions.forEach(s => { s.isActive = true; s.willRenew = true; s.expirationDate = Math.floor(FAR_MS / 1000); });
+  }
+  if (j.customerInfo) deepUnlock(j.customerInfo, 0);
+  deepUnlock(j, 0);
   return JSON.stringify(j);
 }
 
-// ---------- 2) feature-eligibility ----------
-// Biến thể: { results: { smart_assist: { eligible: true, ... } } } hoặc mảng { featureName, eligible }
-function patchFeatureEligibility(bodyText) {
+function patchQuizletEntitlements(body) {
   let j;
-  try { j = JSON.parse(bodyText); } catch (e) { return bodyText; }
-
-  function deepFix(obj) {
-    if (Array.isArray(obj)) { obj.forEach(deepFix); return; }
-    if (!obj || typeof obj !== 'object') return;
-    // Đảo mọi khóa thể hiện trạng thái khóa
-    const trueKeys = ['eligible', 'unlocked', 'enabled', 'access', 'allowed', 'has_access', 'is_eligible', 'is_unlocked', 'granted'];
-    const falseKeys = ['locked', 'disabled', 'blocked', 'paywalled', 'restricted', 'requires_subscription'];
-    for (const k of Object.keys(obj)) {
-      const v = obj[k];
-      if (typeof v === 'boolean') {
-        if (trueKeys.includes(k)) obj[k] = true;
-        else if (falseKeys.includes(k)) obj[k] = false;
-      }
-      // Giới hạn dùng thử kiểu số (số lượt còn lại) -> set lớn
-      if (typeof v === 'number' && (k === 'remaining' || k === 'remaining_count' || k === 'uses_remaining')) obj[k] = 9999;
-      if (v && typeof v === 'object') deepFix(v);
-    }
-    // Container theo dạng { results: { featureName: {...} } }
-    for (const wrap of ['results', 'data', 'eligibility', 'features']) {
-      if (obj[wrap] && typeof obj[wrap] === 'object') deepFix(obj[wrap]);
-    }
-  }
-
-  deepFix(j);
+  try { j = JSON.parse(body); } catch (e) { return body; }
+  (j.responses || []).forEach(r => {
+    const m = r.models || {};
+    (m.entitlementData || []).forEach(d => {
+      d.canUseFeature = true;
+      d.meteringMeta = null;
+      d.overrideReason = null;
+      if ('productTierType' in d) d.productTierType = VIP_ID;
+      if ('premiumFeatureIdentifier' in d) d.premiumFeatureIdentifier = d.premiumFeatureIdentifier;
+    });
+  });
   return JSON.stringify(j);
 }
 
-// ---------- 3) locked-status ----------
-function patchLockedStatus(bodyText) {
+function patchEventsAssignments(body) {
+  // Không chặn events (analytics) nhưng neutralize paywall assignment nếu có
   let j;
-  try { j = JSON.parse(bodyText); } catch (e) { return bodyText; }
-
-  function fix(obj) {
-    if (Array.isArray(obj)) { obj.forEach(fix); return; }
-    if (!obj || typeof obj !== 'object') return;
-    for (const k of Object.keys(obj)) {
-      const v = obj[k];
-      if (typeof v === 'boolean' && (k.includes('locked') || k.includes('lock'))) obj[k] = false;
-      if (typeof v === 'boolean' && (k.includes('unlock') || k.includes('available'))) obj[k] = true;
-      if (typeof v === 'string' && v.toLowerCase() === 'locked') obj[k] = 'unlocked';
-      if (v && typeof v === 'object') fix(v);
-    }
-    if (obj.status) obj.status = 'unlocked';
-  }
-
-  fix(j);
+  try { j = JSON.parse(body); } catch (e) { return body; }
+  if (j.assignments && Array.isArray(j.assignments)) j.assignments = [];
   return JSON.stringify(j);
 }
 
-// ---------- 4) entitlements/v2/* ----------
-function patchV2(bodyText) {
-  let j;
-  try { j = JSON.parse(bodyText); } catch (e) { return bodyText; }
+let url = $request.url;
+let body = $response.body || '';
+let headers = { 'Content-Type': 'application/json' };
 
-  function fix(obj) {
-    if (Array.isArray(obj)) { obj.forEach(fix); return; }
-    if (!obj || typeof obj !== 'object') return;
-    for (const k of Object.keys(obj)) {
-      const v = obj[k];
-      if ((k === 'active' || k === 'is_active' || k === 'subscribed') && typeof v === 'boolean') obj[k] = true;
-      if ((k === 'expires_at' || k === 'expiry' || k === 'expiration') && (typeof v === 'number' || typeof v === 'string')) obj[k] = EXPIRES;
-      if (v && typeof v === 'object') fix(v);
-    }
-    if (obj.tier && typeof obj.tier === 'string') obj.tier = 'plus';
-    if (obj.plan && typeof obj.plan === 'string' && obj.plan !== '') obj.plan = 'plus';
+if (url.indexOf('subscriptions-api.superwall.com') !== -1 || url.indexOf('.superwall.me') !== -1) {
+  if (url.indexOf('entitlements') !== -1) {
+    body = patchEntitlementsBody(body);
+  } else if (url.indexOf('feature-eligibility') !== -1 || url.indexOf('locked-status') !== -1 ||
+             url.indexOf('confirm_assignments') !== -1 || url.indexOf('/enrich') !== -1) {
+    let j; try { j = JSON.parse(body); } catch (e) { j = null; }
+    if (j) { deepUnlock(j, 0); body = JSON.stringify(j); }
+  } else if (url.indexOf('.html') !== -1 || url.indexOf('paywall') !== -1) {
+    // Paywall webview/preview: trả rỗng để không render
+    body = '{}';
+    headers = { 'Content-Type': 'text/html' };
+  } else if (url.indexOf('/events') !== -1) {
+    body = patchEventsAssignments(body);
   }
-
-  fix(j);
-  return JSON.stringify(j);
+} else if (url.indexOf('api.quizlet.com') !== -1 && url.indexOf('/entitlements/') !== -1) {
+  body = patchQuizletEntitlements(body);
 }
 
-// ---------- Router: Shadowrocket goi $done({body}) theo $request.url ----------
-const url = $request.url || '';
-let out = null;
-
-if (/subscriptions-api\.superwall\.com.*\/entitlements/.test(url)) {
-  out = patchEntitlements($response.body);
-} else if (/api\.quizlet\.com\/3\.11\/users\/feature-eligibility/.test(url)) {
-  out = patchFeatureEligibility($response.body);
-} else if (/api\.quizlet\.com\/3\.11\/users\/locked-status/.test(url)) {
-  out = patchLockedStatus($response.body);
-} else if (/api\.quizlet\.com\/3\.11\/entitlements\/v2\//.test(url)) {
-  out = patchV2($response.body);
-}
-
-$done({ body: out ?? $response.body });
+$done({ body: body, headers: headers });
