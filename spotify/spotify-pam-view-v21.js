@@ -20,7 +20,7 @@
 
   var PLAN_NAME = "Spotify Premium";
   var COLOR = "#1ED760";
-  var IDENT = "premium";
+  var IDENT = "Premium By Văn Trường";
 
   function toBytes(b) {
     if (!b) return new Uint8Array(0);
